@@ -142,6 +142,11 @@ export async function updateRes(e) {
 	if (!await checkAuth(e)) {
 		return true;
 	}
+	// [本地修改] 精简部署：图床无 git 元数据时不做全量 clone/pull，避免重新拉满 2.5GB
+	if (!fs.existsSync(`${resPath}/xiaoyao-plus/.git`)) {
+		e.reply("当前为精简部署（图床无 git 元数据），不会自动更新图片。需要更新请联系主人手动处理。");
+		return true;
+	}
 	let command = "";
 	if (fs.existsSync(`${resPath}/xiaoyao-plus/`)) {
 		e.reply("开始尝试更新，请耐心等待~");

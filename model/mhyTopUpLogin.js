@@ -23,7 +23,7 @@ export default class mysTopLogin {
             return false;
         }
         this.device = await utils.randomString(16)
-        this.e.reply(this.sendMsgUser)
+        // [本地修改] 不再发送扫码登录免责声明
         let res = await this.user.getData("qrCodeLogin", {
             device: this.device
         },false)

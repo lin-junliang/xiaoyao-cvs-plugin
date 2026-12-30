@@ -9,10 +9,6 @@ import {
 	help
 } from "./help.js";
 import {
-	rule as mapRule,
-	genShenMap,delMapData
-} from './map.js'
-import {
 	Note,
 	DailyNoteTask,
 	Note_appoint,
@@ -43,17 +39,19 @@ import {
 	cloudSign,
 	seach,
 	cookiesDocHelp,
-	signTask
+	signTask,
+	allSign,
+	allUserSign
 } from "./sign.js"
 import {
 	rule as topupLoginRule,
-	qrCodeLogin,UserPassMsg,UserPassLogin,payOrder
+	qrCodeLogin,UserPassMsg,UserPassLogin
 } from './mhyTopUpLogin.js'
 export {
 	updateRes, updateTemp,
-	delSign, gcPaylog,delMapData,
+	delSign, gcPaylog,
 	cloudSign,qrCodeLogin,
-	seach, bindLogin_ticket,payOrder,
+	seach, bindLogin_ticket,
 	bbsSign,UserPassMsg,UserPassLogin,
 	gclog,
 	mytoken, getBasicVoide,
@@ -66,8 +64,9 @@ export {
 	Note_appoint,
 	signTask,
 	pokeNote,
-	genShenMap,
 	cookiesDocHelp,
+	allSign,
+	allUserSign,
 	sysCfg,
 	help,
 	updCookie,
@@ -120,8 +119,7 @@ let rule = {
 	...userRule,
 	...signRule,
 	...adminRule,
-	...topupLoginRule,
-	...mapRule
+	...topupLoginRule
 };
 
 lodash.forEach(rule, (r) => {

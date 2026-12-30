@@ -1,6 +1,13 @@
 {
 	"sys": {
 		"help": false,
-		"Note": false
+		"Note": false,
+		"Atlas": false
+	},
+	"Atlas": {
+		"all": true
+	},
+	"sr": {
+		"Atlas": false
 	}
 }

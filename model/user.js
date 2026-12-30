@@ -74,6 +74,29 @@ export default class user {
         return sumData;
     }
 
+    // [本地修改] 签到查询改为只读文本，只列已绑定内容
+    async getSignStatusText() {
+        let blocks = [];
+        let yunres = await this.cloudSeach();
+        if (yunres.retcode === 0) blocks.push(`**云原神**\n${yunres.message}`);
+        let mysres = await this.bbsSeachSign();
+        if (mysres.retcode === 0) blocks.push(`**米游社**\n${mysres.message}`);
+        for (let forum of this.ForumData) {
+            if (!this.configSign.signlist.includes(forum.name)) continue;
+            let res = await this.getData("userGameInfo", forum, false);
+            if (res?.retcode === -100 || !res?.data?.list?.length) continue;
+            let block = `**${forum.name}**\n${forum.name}共计${res.data.list.length}个账号`;
+            for (let item of res.data.list) {
+                let data = Object.assign({}, forum, item);
+                let info = await this.getData("isSign", data, false);
+                block += `\n${item.nickname}-${item.game_uid}\n${info?.data?.is_sign ? '今日已签到' : '今日未签到'}~累计${info?.data?.total_sign_day ?? 0}天`;
+                await utils.sleepAsync(500);
+            }
+            blocks.push(block);
+        }
+        return blocks.join('\n\n');
+    }
+
     async getData(type, data = {}, isck = true) {
         if (isck) {
             await this.cookie(this.e)
@@ -95,7 +118,6 @@ export default class user {
             }
             let res
             try {
-                message += `**${forum.name}**\n`
                 res = await this.getData("userGameInfo", forum, false)
                 await utils.sleepAsync(3000) //等几毫秒免得请求太频繁了
                 if (res.retcode === -100) {
@@ -106,14 +128,17 @@ export default class user {
                     };
                 }
                 if (res?.data?.list?.length === 0 || !res?.data?.list) {
-                    message += `签到: 未绑定${forum.name}信息\n`;
+                    // [本地修改] skipUnbind 时未绑定该游戏直接跳过，不输出任何内容
                     if (this.allSign) {
                         this.allSign[forum.name].bindGame++;
+                    }
+                    if (!this.skipUnbind) {
+                        message += `**${forum.name}**\n签到: 未绑定${forum.name}信息\n`
                     }
                     await utils.randomSleepAsync()
                     continue;
                 }
-                message += `${forum.name}共计${res?.data?.list.length}个账号\n`;
+                message += `**${forum.name}**\n${forum.name}共计${res?.data?.list.length}个账号\n`;
 
                 for (let item of res?.data?.list) {
                     let data = Object.assign({}, forum, item)
@@ -217,7 +242,7 @@ export default class user {
                     reward_id
                 })
                 // let row=JSON.parse(reward_msg);
-                sendMsg += `\n领取奖励,ID:${reward_id},Msg:${reward_msg}`
+                sendMsg += (sendMsg ? '\n' : '') + `领取奖励,ID:${reward_id},Msg:${reward_msg}`
             }
             res.message = sendMsg;
         }
@@ -249,12 +274,13 @@ export default class user {
             res.isOk = false;
             this.delSytk(yamlDataUrl, this.e)
         } else {
-            res.message = `当前米游币数量为：${res.data.total_points},今日剩余可获取：${res.data.can_get_points}`
+            res.message = `当前米游币数量为：${res.data.total_points}\n今日剩余可获取：${res.data.can_get_points}`
             res.isOk = true;
         }
         return res;
     }
 
+    // [本地修改] 米游币浏览/点赞/分享任务已被官方下线，只剩打卡，这里只做社区签到（打卡）
     async getbbsSign(forumData) {
         let message = '',
             challenge = '',
@@ -263,15 +289,11 @@ export default class user {
             res = await this.bbsSeachSign()
             if (res?.data?.can_get_points == 0) {
                 return {
-                    message: `签到任务已完成，无需重复签到`
+                    message: `今日打卡已完成，无需重复打卡`
                 }
             }
             for (let forum of forumData) {
-                let trueDetail = 0;
-                let Vote = 0;
-                let Share = 0;
-                let sumcount = 0;
-                message += `\n**${forum.name}**\n`
+                message += (message ? '\n' : '') + `**${forum.name}**\n`
                 res = await this.getData("bbsSign", forum, false)
                 if (res?.retcode == -100) {
                     return {
@@ -285,76 +307,21 @@ export default class user {
                             "x-rpc-challenge": challenge
                         }
                         res = await this.getData("bbsSign", forum, false)
-                        if (res?.retcode == 1034) {
-                            message += `社区签到: 验证码失败\n`;
-                        } else {
-                            message += `社区签到: 验证码成功\n`;
-                        }
+                        message += `打卡: ${res?.retcode == 1034 ? '验证码失败' : '验证码成功'}\n`
                     } else {
-                        message += `社区签到: 验证码失败\n`;
+                        message += `打卡: 验证码失败\n`
                     }
                 } else {
-                    message += `社区签到: ${res.message}\n`;
+                    message += `打卡: ${res.message == "OK" ? "成功" : res.message}\n`
                 }
-                Bot.logger.mark(`${this.e.user_id}:${this.e.uid}:${forum.name} 社区签到结果: [${res.message}]`);
-                res = await this.getData("bbsPostList", forum, false)
-                sumcount++;
-                let postList = res.data.list;
-                let postId
-                for (let post of postList) {
-                    post = post.post;
-                    postId = post['post_id']
-                    res = await this.getData("bbsPostFull", {
-                        postId
-                    }, false)
-                    if (res?.message && res?.retcode == 0) {
-                        trueDetail++;
-                    }
-                    if (res?.retcode == 1034) {
-                        challenge = await this.bbsGeetest()
-                        if (challenge) {
-                            let data = {
-                                postId,
-                                headers: {
-                                    "x-rpc-challenge": challenge,
-                                }
-                            }
-                            await this.getData("bbsPostFull", data, false)
-                        }
-                    }
-                    res = await this.getData("bbsVotePost", {
-                        postId
-                    }, false)
-                    if (res?.message && res?.retcode == 0) {
-                        Vote++;
-                    }
-                    if (res?.retcode == 1034) {
-                        challenge = await this.bbsGeetest()
-                        if (challenge) {
-                            let data = {
-                                postId,
-                                headers: {
-                                    "x-rpc-challenge": challenge,
-                                }
-                            }
-                            await this.getData("bbsVotePost", data, false)
-                        }
-                    }
-                    await utils.randomSleepAsync(2);
-                }
-                res = await this.getData("bbsShareConf", {
-                    postId
-                }, false)
-                if (res?.message && res?.retcode == 0) {
-                    Share++;
-                }
-                message += `共读取帖子记录${20 * sumcount}\n浏览：${trueDetail}  点赞：${Vote}  分享：${Share}\n`;
-                Bot.logger.mark(`\n用户${this.e.user_id}:\n${message}`)
+                Bot.logger.mark(`${this.e.user_id}:${this.e.uid}:${forum.name} 打卡结果: [${res.message}]`)
                 await utils.randomSleepAsync(3);
             }
+            let now = await this.bbsSeachSign()
+            if (now?.retcode === 0 && now.message) message += `\n${now.message}`
         } catch (ex) {
             Bot.logger.error(`出问题了：${ex}`);
-            message += `${this.e.user_id}获取米游币异常`;
+            message += `${this.e.user_id}打卡异常`;
         }
         return {
             message
@@ -490,7 +457,7 @@ export default class user {
                 }
             };
             e.reply(res.message)
-            this.e.reply(res.message)
+            e.reply(res.message)
             await utils.sleepAsync(15000);
         }
         msg = `米社签到任务完成\n` + this.allSign.sendReply()
@@ -551,7 +518,7 @@ export default class user {
             this.e = e
             await this.getyunToken(e)
             let res = await this.cloudSign();
-            this.e.reply(res.message)
+            e.reply(res.message)
             await utils.sleepAsync(10000);
         }
         let msg = `云原神签到任务完成`
@@ -867,7 +834,8 @@ export default class user {
             msg += '\n【#刷新ck】刷新失效cookie'
             msg += '\n【#我的stoken】查看绑定信息'
             msg += '\n【#删除stoken】删除绑定信息'
-            this.e.reply(msg)
+            // [本地修改] 不再发送 stoken 绑定成功与指令说明
+            // this.e.reply(msg)
         }
     }
 

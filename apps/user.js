@@ -54,34 +54,13 @@ export const rule = {
 const _path = process.cwd();
 const YamlDataUrl = `${_path}/plugins/xiaoyao-cvs-plugin/data/yaml`;
 const yunpath = `${_path}/plugins/xiaoyao-cvs-plugin/data/yunToken/`;
-export async function userInfo(e, {
-	render
-}) {
+// [本地修改] 签到查询改文本回复，不再出图
+export async function userInfo(e) {
 	let user = new User(e);
 	e.reply("正在获取角色信息请稍等...")
-	let sumData = await user.getCkData()
-	let week = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
-	let day = moment(new Date()).format("yyyy年MM月DD日 HH:mm") + " " + week[new Date().getDay()];
-	if (Object.keys(sumData).length == 0) {
-		e.reply("未获取到角色信息~")
-		return true;
-	}
-	let ck = "";
-	if (e.cookie) {
-		ck = await utils.getCookieMap(e.cookie);
-		ck = ck?.get("ltuid")
-	}
-	return await Common.render(`user/userInfo`, {
-		uid: e.user_id,
-		ltuid: ck || e.user_id,
-		save_id: e.user_id,
-		day,
-		sumData
-	}, {
-		e,
-		render,
-		scale: 1.2
-	})
+	let message = await user.getSignStatusText()
+	e.reply(message || "未获取到角色信息~")
+	return true
 }
 let configData = gsCfg.getfileYaml(`${_path}/plugins/xiaoyao-cvs-plugin/config/`, "config");
 export async function gcPaylog(e) {
