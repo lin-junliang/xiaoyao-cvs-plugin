@@ -7,9 +7,6 @@ import {
 	Data
 } from "../../components/index.js";
 import gsCfg from '../gsCfg.js'
-import {
-	isV3
-} from '../../components/Changelog.js';
 import fetch from "node-fetch"
 import mys from "./mysTool.js"
 import crypto from "crypto";
@@ -75,6 +72,13 @@ export default class miHoYoApi {
 		} = this.getUrl(type, gameBody, data)
 
 		if (!url) return false
+		// [本地修改] Host 一律跟随实际请求域名：绝区零签到走 act-nap-api，但绑定查询仍在 api-takumi，
+		// 写死任意一个都会让另一类请求被判 410 Gone
+		if (headers?.Host) {
+			try {
+				headers.Host = new URL(url).host
+			} catch (error) { }
+		}
 		if (data.headers) {
 			headers = {
 				...headers,
@@ -107,7 +111,9 @@ export default class miHoYoApi {
 			return false
 		}
 		if (!response.ok) {
-			Bot.logger.error(`[接口][${type}][${this.e.uid}] ${response.status} ${response.statusText}`)
+			let safe = {}
+			for (let k in headers) safe[k] = /cookie|token/i.test(k) ? '[HIDDEN]' : headers[k]
+			Bot.logger.error(`[接口][${type}][${this.e.uid}] ${response.status} ${response.statusText} url=${url}\nheaders=${JSON.stringify(safe)}`)
 			return false
 		}
 
@@ -155,56 +161,8 @@ export default class miHoYoApi {
 				sign: true,
 				types: 'bbs'
 			},
-			bbsGetCaptcha: {
-				url: `${mys.bbs_api}/misc/api/createVerification`,
-				query: `is_high=false`,
-				types: 'bbs'
-			},
-			bbsValidate: {
-				url: `https://apiv6.geetest.com/ajax.php`,
-				query: `gt=${data.gt}&challenge=${data.challenge}&lang=zh-cn&pt=3&client_type=web_mobile`,
-			},
-			bbsCaptchaVerify: {
-				url: `${mys.bbs_api}/misc/api/verifyVerification`,
-				body: {
-					"geetest_challenge": data.challenge, //challenge,
-					"geetest_validate": data.validate,
-					"geetest_seccode": `${data.validate}|jordan`
-				},
-				types: 'bbs'
-			},
-			geeType: {
-				url: `https://api.geetest.com/gettype.php`,
-				query: `gt=${data.gt}`
-			},
-			//待定接口 用于获取用户米游社顶部的模块栏
-			bbs_Businesses_url: {
-				url: `${mys.bbs_api}/user/api/getUserBusinesses`,
-				query: `uid={}` //????
-			},
-			bbsPostList: { //bbs讨论区签到
-				url: `${mys.bbs_api}/post/api/getForumPostList`,
-				query: `forum_id=${data.forumId}&is_good=false&is_hot=false&page_size=20&sort_type=1`,
-				types: 'bbs'
-			},
-			bbsPostFull: { //bbs讨论区签到
-				url: `${mys.bbs_api}/post/api/getPostFull`,
-				query: `post_id=${data.postId}`,
-				types: 'bbs'
-			},
-			bbsShareConf: { //bbs讨论区签到
-				url: `${mys.bbs_api}/apihub/api/getShareConf`,
-				query: `entity_id=${data.postId}&entity_type=1`,
-				types: 'bbs'
-			},
-			bbsVotePost: { //bbs讨论区签到
-				url: `${mys.bbs_api}/apihub/sapi/upvotePost`,
-				body: {
-					"post_id": data.postId,
-					"is_cancel": false
-				},
-				types: 'bbs'
-			},
+			// [本地修改] 已移除打码相关的 bbsGetCaptcha / bbsValidate / bbsCaptchaVerify / geeType
+			// 以及浏览任务的 bbsPostList / bbsPostFull / bbsShareConf / bbsVotePost（功能已下线，不再使用）
 			bbsGetCookie: {
 				url: `${this.apiMap.apiWeb}/auth/api/getCookieAccountInfoBySToken`,
 				query: `game_biz=hk4e_cn&${data.cookies}`,
@@ -215,11 +173,7 @@ export default class miHoYoApi {
 				query: `login_ticket=${data.loginTicket}&token_types=3&uid=${data.loginUid}`,
 				types: 'stoken'
 			},
-			//很抱歉由于有人恶意倒卖，不得已只能是关闭免费token了 开放免费供人使用还被恶意倒卖指责 开源确实不好弄捏
-			validate: {
-				url: `http://api.fuckmys.tk/geetest`,
-				query: `token=${data?.getToken}&gt=${data.gt}&challenge=${data.challenge}`
-			},
+			// [本地修改] 外部打码（原 validate → api.fuckmys.tk/geetest）已移除
 			cloudLogin: {
 				url: `${mys.cloud_api}/hk4e_cg_cn/gamer/api/login`,
 				types: 'cloud'
@@ -297,43 +251,10 @@ export default class miHoYoApi {
 				},
 				types: "exchange",
 			},
-			getTokenByGameToken: {
-				url: `${mys.pass_api}/account/ma-cn-session/app/getTokenByGameToken`,
-				body: {
-					account_id: data.uid * 1,
-					game_token: data.token
-				},
-				types: 'pass'
-			},
 			getCookieAccountInfoByGameToken: {
 				url: `${mys.web_api}/auth/api/getCookieAccountInfoByGameToken`,
 				query: `account_id=${data.uid}&game_token=${data.token}`
 			},
-			createOrder:{
-				url:`${mys.hk4_sdk}/hk4e_cn/mdk/atropos/api/createOrder`,
-				body: {
-					"special_info": "topup_center",
-					"order": data.order,
-					"sign":  this.gen_sign(data.order)
-				},
-				types:'pay'
-			},
-			goodsList:{
-				url:`${mys.hk4_sdk}/hk4e_cn/mdk/shopwindow/shopwindow/fetchGoods`,
-				body:{
-					"released_flag": true,
-					"game": "hk4e_cn",
-					"region": "cn_gf01",
-					"uid": "1",
-					"account": "1"
-				},
-				types:'pay'
-			},
-			checkOrder:{
-				url:`${mys.hk4_sdk}/hk4e_cn/mdk/atropos/api/checkOrder`,
-				query:`game=hk4e_cn&region=${utils.getServer(data.uid)}&order_no=${data.order_no}&uid=${data.uid}`,
-				types:'pay'
-			}
 		}
 		if (!urlMap[type]) return false
 		let {
@@ -368,7 +289,8 @@ export default class miHoYoApi {
 					'x-rpc-device_name': DEVICE_NAME,
 					'x-rpc-client_type': '2', // 1 - iOS, 2 - Android, 4 - Web
 					'DS': (sign ? this.getDs2("", JSON.stringify({
-						gids: board.forumid * 1
+						// [本地修改] 论坛数据来自 defSet/json/mys.json，字段名是 forumId（原来写 forumid 导致 DS 计算体为 {}，接口返回 -10001 invalid request）
+						gids: (board.forumId ?? board.forumid) * 1
 					}), mys.salt2) : this.getDs(mys.salt)),
 					"Referer": "https://app.mihoyo.com",
 					"x-rpc-sys_version": "12",
@@ -382,7 +304,8 @@ export default class miHoYoApi {
 					'x-rpc-device_id': DEVICE_ID,
 					'User-Agent': `Mozilla/5.0 (iPhone; CPU iPhone OS 14_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) miHoYoBBS/${mys.APP_VERSION}`,
 					Referer: board?.getReferer(),
-					Host: 'api-takumi.mihoyo.com',
+				// [本地修改] Host 必须与实际请求域名一致，绝区零走 act-nap-api，写死 api-takumi 会被网关判成 410 Gone
+				Host: board?.key === "zzz" ? 'act-nap-api.mihoyo.com' : 'api-takumi.mihoyo.com',
 					'x-rpc-channel': 'appstore',
 					'x-rpc-app_version': mys.APP_VERSION,
 					'x-requested-with': 'com.mihoyo.hyperion',
@@ -394,6 +317,14 @@ export default class miHoYoApi {
 				if(board.key === "genshin"){
           header["x-rpc-signgame"]="hk4e"
         }
+				// [本地修改] 星布谷地签到的签名头
+				if (board.key === "planet") {
+					header["x-rpc-signgame"] = "hyg"
+				}
+				// [本地修改] 绝区零签到的签名头
+				if (board.key === "zzz") {
+					header["x-rpc-signgame"] = "zzz"
+				}
 				if (this.isOs) {
 					let os_Header = {
 						app_version: '2.9.0',
@@ -517,46 +448,12 @@ export default class miHoYoApi {
 					Cookie: this.cookies,
 				}
 				break;
-				case "pay":
-					header={
-						"Accept": "application/json, text/plain, */*",
-						"Accept-Encoding": "gzip, deflate, br",
-						"Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6",
-						"Cache-Control": "no-cache",
-						"Connection": "keep-alive",
-						"Content-Type": "application/json;charset=UTF-8",
-						"Pragma": "no-cache",
-						"Referer": "https://webstatic.mihoyo.com/",
-						"sec-ch-ua": '"Not?A_Brand";v="8", "Chromium";v="108", "Microsoft Edge";v="108"',
-						"sec-ch-ua-mobile": "?0",
-						"sec-ch-ua-platform": '"Windows"',
-						"Sec-Fetch-Dest": "empty",
-						"Sec-Fetch-Mode": "cors",
-						"Sec-Fetch-Site": "same-site",
-						"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36 Edg/108.0.1462.54",
-						"x-rpc-client_type": "4",
-						"x-rpc-device_id": "3b401c79-e221-46b9-8ca5-2e072e367333",
-						"x-rpc-language": "zh-cn",
-						Cookie: this.cookie,
-					}
-					break
 			default:
 				header = {}
 				break;
 		}
 		return header;
 	}
-	gen_sign(data) {
-		if(!data) return ''
-        let d = Object.keys(data).sort()
-        let news = {}
-        for (const item of d) {
-            news[item] = data[item]
-        }
-        // let sign = this.HMCASHA256(Object.values(news).join(''))
-		let sign = crypto.createHmac('sha256','6bdc3982c25f3f3c38668a32d287d16b').update(Object.values(news).join('')).digest('hex')
-        return sign
-    }
 	getStoken(userId) {
 		let file = `${yamlDataUrl}/${userId}.yaml`
 		try {
@@ -598,24 +495,22 @@ export default class miHoYoApi {
 	}
 
 	async getAgent() {
-		if (isV3) {
-			let cfg = await import(`file://${_path}/lib/config/config.js`);
-			let proxyAddress = cfg.default.bot.proxyAddress
-			if (!proxyAddress) return null
-			if (proxyAddress === 'http://0.0.0.0:0') return null
+		let cfg = await import(`file://${_path}/lib/config/config.js`);
+		let proxyAddress = cfg.default.bot.proxyAddress
+		if (!proxyAddress) return null
+		if (proxyAddress === 'http://0.0.0.0:0') return null
 
-			if (!this.isOs) return null
+		if (!this.isOs) return null
 
-			if (HttpsProxyAgent === '') {
-				HttpsProxyAgent = await import('https-proxy-agent').catch((err) => {
-					logger.error(err)
-				})
+		if (HttpsProxyAgent === '') {
+			HttpsProxyAgent = await import('https-proxy-agent').catch((err) => {
+				logger.error(err)
+			})
 
-				HttpsProxyAgent = HttpsProxyAgent ? HttpsProxyAgent.default : undefined
-			}
-			if (HttpsProxyAgent) {
-				return new HttpsProxyAgent(proxyAddress)
-			}
+			HttpsProxyAgent = HttpsProxyAgent ? HttpsProxyAgent.default : undefined
+		}
+		if (HttpsProxyAgent) {
+			return new HttpsProxyAgent(proxyAddress)
 		}
 		return null
 	}

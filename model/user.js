@@ -5,10 +5,6 @@ import lodash from 'lodash'
 import utils from '../model/mys/utils.js';
 import gsCfg from './gsCfg.js';
 import {
-    isV3
-} from '../components/Changelog.js';
-import {
-    Cfg,
     Data
 } from "../components/index.js";
 import moment from 'moment'
@@ -31,48 +27,31 @@ export default class user {
         this.ForumData = Data.readJSON(`${_path}/plugins/xiaoyao-cvs-plugin/defSet/json`, "mys")
         this.configSign = gsCfg.getfileYaml(`${_path}/plugins/xiaoyao-cvs-plugin/config/`, "config");
         this.configSign.signlist = this.configSign.signlist || "原神|崩坏3|崩坏2|未定事件簿".split("|")
-        this.getToken = this.configSign.getToken || ''
+        // [本地修改] 米游社打卡开关：false 时不请求打卡接口，直接提示需要验证码
+        this.bbsPunch = this.configSign.isBbsSign === true
+        // [本地修改] 外部打码（getToken）已移除，不再读取
         this.getyunToken(this.e)
     }
 
-    async getCkData() {
-        let sumData = {};
-        let yunres = await this.cloudSeach();
-        let yundata = yunres.data
-        if (yunres.retcode === 0) {
-            sumData["云原神"] = {
-                "今日可获取": yundata?.coin?.free_coin_num,
-                "米云币": yundata?.coin?.coin_num,
-                "免费时长": yundata?.free_time?.free_time,
-                "总时长": yundata.total_time
-            }
+    // [本地修改] 设备绑定：按 QQ 存 data/device/<qq>.json，形如 {device_id, device_fp}
+    getDeviceInfo() {
+        try {
+            let file = `${_path}/plugins/xiaoyao-cvs-plugin/data/device/${this.e?.user_id}.json`
+            return JSON.parse(fs.readFileSync(file, 'utf-8'))
+        } catch (error) {
+            return {}
         }
-        let mysres = await this.bbsSeachSign();
-        if (mysres.retcode === 0) {
-            sumData["米游社"] = {
-                "米游币任务": mysres.data.can_get_points != 0 ? "未完成" : "已完成",
-                "米游币余额": mysres.data.total_points,
-                "今日剩余可获取": mysres.data.can_get_points
-            }
-        }
-        let resSign = await this.multiSign(this.ForumData);
-        if (resSign?.upData) {
-            for (let item of resSign?.upData) {
-                let num = lodash.random(0, 9999);
-                item.upName = item.upName == "原神" ? "ys" : item.upName == "崩坏3" ? "bh3" : item.upName ==
-                    "崩坏2" ? "bh2" : item.upName == "未定事件簿" ? "wdy" : item.upName
-                sumData[item.upName + "" + num] = {
-                    "uid": item.game_uid,
-                    "游戏昵称": item.nickname,
-                    "等级": item.level,
-                    "今日签到": item.is_sign ? "已签到" : "未签到",
-                    "累计签到": item.total_sign_day + "天",
-                    "今天奖励": item.awards
-                }
-            }
-        }
-        return sumData;
     }
+
+    saveDeviceInfo(info) {
+        Data.createDir("", `${_path}/plugins/xiaoyao-cvs-plugin/data/device/`, false)
+        let file = `${_path}/plugins/xiaoyao-cvs-plugin/data/device/${this.e?.user_id}.json`
+        fs.writeFileSync(file, JSON.stringify({
+            device_id: info.device_id,
+            device_fp: info.device_fp
+        }, null, 2), 'utf-8')
+    }
+
 
     // [本地修改] 签到查询改为只读文本，只列已绑定内容
     async getSignStatusText() {
@@ -108,22 +87,25 @@ export default class user {
 
     async multiSign(forumData, isCk = false) {
         let upData = [],
-            message = '';
+            blocks = [];
         if (isCk) {
             await this.cookie(this.e)
         }
         for (let forum of forumData) {
-            if (!(this.configSign.signlist.includes(forum.name))) {
+            // [本地修改] 单游戏指令（forceSign）不受 signlist 限制，白名单只约束「全部签到」
+            if (!this.forceSign && !(this.configSign.signlist.includes(forum.name))) {
                 continue;
             }
+            // [本地修改] 逐社区日志，便于定位卡在哪个游戏
+            Bot.logger.mark(`[多社区签到] 处理 ${forum.name}（user:${this.e.user_id}）`);
             let res
+            let block = ''
             try {
                 res = await this.getData("userGameInfo", forum, false)
                 await utils.sleepAsync(3000) //等几毫秒免得请求太频繁了
                 if (res.retcode === -100) {
-                    message = `用户：${this.e.user_id}：cookie失效`
                     return {
-                        message,
+                        message: `用户：${this.e.user_id}：cookie失效`,
                         upData
                     };
                 }
@@ -133,12 +115,13 @@ export default class user {
                         this.allSign[forum.name].bindGame++;
                     }
                     if (!this.skipUnbind) {
-                        message += `**${forum.name}**\n签到: 未绑定${forum.name}信息\n`
+                        blocks.push(`**${forum.name}**\n未绑定${forum.name}信息`)
                     }
                     await utils.randomSleepAsync()
                     continue;
                 }
-                message += `**${forum.name}**\n${forum.name}共计${res?.data?.list.length}个账号\n`;
+                // [本地修改] 输出格式与 #签到查询 保持一致：块间空行，昵称与状态分两行
+                block += `**${forum.name}**\n${forum.name}共计${res?.data?.list.length}个账号`;
 
                 for (let item of res?.data?.list) {
                     let data = Object.assign({}, forum, item)
@@ -146,63 +129,48 @@ export default class user {
                     item.upName = forum.name
                     res = await this.getData("isSign", data, false)
                     await utils.sleepAsync(500)
-                    item.total_sign_day = res?.data?.total_sign_day
+                    item.total_sign_day = res?.data?.total_sign_day ?? 0
+                    block += `\n${item.nickname}-${item.game_uid}`;
                     if (res?.data?.is_sign) {
                         if (this.allSign) {
                             this.allSign[forum.name].isSign++;
                         }
-                        message += `${item.nickname}-${item.game_uid}：今日已签到~\n`;
+                        block += `\n今日已签到${item.total_sign_day > 0 ? `~累计${item.total_sign_day}天` : ''}`;
                     } else {
                         let signMsg = '';
                         for (let i = 0; i < 2; i++) { //循环请求
                             await utils.sleepAsync(2000)
                             res = await this.getData("sign", data, false)
                             if (res?.data?.gt) {
-                                let validate = await this.geetest(res.data)
-                                if (validate) {
-                                    let header = {}
-                                    header["x-rpc-challenge"] = res["data"]["challenge"]
-                                    header["x-rpc-validate"] = validate
-                                    header["x-rpc-seccode"] = `${validate}|jordan`
-                                    data.headers = header
-                                    res = await this.getData("sign", data, false)
-                                    if (!res?.data?.gt) {
-                                        if (this.allSign) {
-                                            this.allSign[forum.name].sign++;
-                                        }
-                                        signMsg = `${item.nickname}-${item.game_uid}:验证码签到成功~\n`
-                                        item.total_sign_day++;
-                                        break;
-                                    } else {
-                                        if (this.allSign) {
-                                            this.allSign[forum.name].error++;
-                                        }
-                                        item.is_sign = false;
-                                        signMsg =
-                                            `${item.nickname}-${item.game_uid}:签到出现验证码~\n请晚点后重试，或者手动上米游社签到\n`;
-                                    }
-                                } else {
-                                    if (this.allSign) {
-                                        this.allSign[forum.name].error++;
-                                    }
-                                    signMsg = `${item.nickname}-${item.game_uid}:验证码失败~\n`
-                                }
-
-                            } else {
+                                // [本地修改] 外部打码已移除，出现验证码直接标记失败，不再尝试绕过
                                 if (this.allSign) {
-                                    this.allSign[forum.name].sign++;
+                                    this.allSign[forum.name].error++;
                                 }
-                                item.total_sign_day++;
-                                signMsg =
-                                    `${item.nickname}-${item.game_uid}：${res.message == "OK" ? "签到成功" : res.message}\n`
+                                item.is_sign = false;
+                                signMsg = `\n签到出现验证码，请稍后重试或手动签到`;
                                 break;
                             }
+                            // [本地修改] 只有 retcode=0 才算成功，避免接口没回 message 时显示 undefined
+                            if (res?.retcode !== 0 && res?.message !== "OK") {
+                                if (this.allSign) {
+                                    this.allSign[forum.name].error++;
+                                }
+                                item.is_sign = false;
+                                signMsg = `\n签到失败：${res?.message || `retcode ${res?.retcode ?? '未知'}`}`;
+                                break;
+                            }
+                            if (this.allSign) {
+                                this.allSign[forum.name].sign++;
+                            }
+                            item.total_sign_day++;
+                            signMsg = `\n签到成功${item.total_sign_day > 0 ? `~累计${item.total_sign_day}天` : ''}`;
+                            break;
                         }
-                        message += signMsg
+                        block += signMsg
                     }
                     //获取签到信息和奖励信息
                     const SignInfo = await this.getData("home", data, false)
-                    if (SignInfo) {
+                    if (SignInfo?.data?.awards && item.total_sign_day > 0) {
                         let awards = SignInfo.data.awards[item.total_sign_day - 1];
                         item.awards = awards?.name + "*" + awards?.cnt
                     }
@@ -214,11 +182,12 @@ export default class user {
                     this.allSign[forum.name].error++;
                 }
                 Bot.logger.error(`${forum.name} 签到失败 [${res?.message}]`);
-                message += `签到失败: [${res?.message}]\n`;
+                block += `\n签到失败: [${res?.message}]`;
             }
+            if (block) blocks.push(block)
         }
         return {
-            message,
+            message: blocks.join('\n\n'),
             upData
         }
     }
@@ -283,7 +252,6 @@ export default class user {
     // [本地修改] 米游币浏览/点赞/分享任务已被官方下线，只剩打卡，这里只做社区签到（打卡）
     async getbbsSign(forumData) {
         let message = '',
-            challenge = '',
             res;
         try {
             res = await this.bbsSeachSign()
@@ -292,6 +260,13 @@ export default class user {
                     message: `今日打卡已完成，无需重复打卡`
                 }
             }
+            // [本地修改] 打卡开关（config.yaml 的 isBbsSign）关闭时，直接返回失败原因，不请求打卡接口
+            if (!this.bbsPunch) {
+                return {
+                    message: `打卡失败：米游社返回验证码（retcode=1034），请到米游社 App 里手动打卡\n${res?.message || ''}`.trim()
+                }
+            }
+            let device = this.getDeviceInfo();
             for (let forum of forumData) {
                 message += (message ? '\n' : '') + `**${forum.name}**\n`
                 res = await this.getData("bbsSign", forum, false)
@@ -301,15 +276,16 @@ export default class user {
                     }
                 }
                 if (res?.retcode == 1034) {
-                    challenge = await this.bbsGeetest()
-                    if (challenge) {
+                    // [本地修改] 遇到验证码时用已绑定的设备指纹重试，不再依赖外部打码
+                    if (device?.device_id && device?.device_fp) {
                         forum["headers"] = {
-                            "x-rpc-challenge": challenge
+                            'x-rpc-device_id': device.device_id,
+                            'x-rpc-device_fp': device.device_fp
                         }
                         res = await this.getData("bbsSign", forum, false)
-                        message += `打卡: ${res?.retcode == 1034 ? '验证码失败' : '验证码成功'}\n`
+                        message += `打卡: ${res?.retcode == 0 ? '成功' : res?.retcode == 1034 ? '需要验证码' : res?.message}\n`
                     } else {
-                        message += `打卡: 验证码失败\n`
+                        message += `打卡: 需要验证码（可 #绑定设备 后重试）\n`
                     }
                 } else {
                     message += `打卡: ${res.message == "OK" ? "成功" : res.message}\n`
@@ -333,37 +309,11 @@ export default class user {
         //暂不支持多个uid签到
         Bot.logger.mark(`开始米社签到任务`);
         let isAllSign = this.configSign.isAllSign
-        let userIdList = [];
-        let dir = './data/MysCookie/'
-        if (isV3) {
-            if (!fs.existsSync(dir)) {
-                let NoteUser = (await import(`file://${_path}/plugins/genshin/model/mys/NoteUser.js`)).default
-                await NoteUser.forEach(async (user) => {
-                    await user.eachMysUser(async (mys) => {
-                        let { qq } = user
-                        let { ck, ltuid, device_id } = mys 
-                        if (Object.keys(userIdList).includes(qq+'')) {
-                            let seed_id = lodash.sample('abcdefghijklmnopqrstuvwxyz', 4).replace(/,/g, '')
-                            userIdList[qq + seed_id] = {
-                                qq, ck, device_id,
-                                ltuid,
-                            }
-                        } else {
-                            userIdList[qq] = {
-                                qq, ck, device_id,
-                                ltuid,
-                            }   
-                        }
-                    })
-                })
-            } else {
-                userIdList = (await gsCfg.getBingAllCk()).ckQQ
-            }
-        } else {
-            userIdList = NoteCookie;
-        }
+        let userIdList = {};
+        // [本地修改] 全用户池统一取插件自己的 stoken（data/yaml/<QQ>.yaml），不再依赖宿主 genshin 的 ck
+        userIdList = gsCfg.getBingStokenQQ();
         if (mysTask) {
-            e.reply(`米社自动签到任务进行中，请勿重复触发指令`)
+            if (e?.reply) e.reply(`米社自动签到任务进行中，请勿重复触发指令`)
             return false
         }
         mysTask = true;
@@ -544,12 +494,25 @@ export default class user {
 
     async bbsTask(e = "") {
         let mul = e;
+        // [本地修改] 打卡开关关闭时直接跳过，不再做米币任务
+        if (!this.bbsPunch) {
+            if (mul && e?.reply) e.reply('米游币打卡功能已关闭，已跳过米游币部分');
+            return false;
+        }
         Bot.logger.mark(`开始米社米币签到任务`);
         let stoken = await gsCfg.getBingStoken();
         let isPushSign = this.configSign.isPushSign
-        let userIdList = Object.keys(stoken)
+        // [本地修改] 同一通行证在 yaml 里挂了多个游戏 uid，按 stoken 去重，避免同一账号重复打卡
+        let seen = new Set();
+        let userIdList = [];
+        for (let dataUid of stoken) {
+            let first = Object.values(dataUid || {})[0];
+            if (!first || seen.has(first.stoken)) continue;
+            seen.add(first.stoken);
+            userIdList.push(dataUid);
+        }
         if (bbsTask) {
-            e.reply(`米游币自动签到任务进行中，请勿重复触发指令`)
+            if (e?.reply) e.reply(`米游币自动签到任务进行中，请勿重复触发指令`)
             return false
         }
         let tips = ['开始米游币签到任务']
@@ -572,14 +535,11 @@ export default class user {
         let _reply = e.reply
         let counts = 0;
         //获取需要签到的用户
-        for (let dataUid of stoken) {
-            for (let uuId in dataUid) {
-                try {
-                    if (uuId[0] * 1 > 5) {
-                        continue;
-                    }
-                    let data = dataUid[uuId]
-                    let user_id = data.userId * 1;
+        for (let dataUid of userIdList) {
+            let uuId = Object.keys(dataUid)[0];
+            try {
+                let data = dataUid[uuId]
+                let user_id = data.userId * 1;
                     let e = {
                         user_id,
                         isTask: true
@@ -605,8 +565,6 @@ export default class user {
                 } catch (error) {
                     logger.error(`米游币签到报错：` + error)
                 }
-
-            }
         }
         let msg = `米社米币签到任务完成`
         Bot.logger.mark(msg);
@@ -618,42 +576,7 @@ export default class user {
         bbsTask = false;
     }
 
-    async bbsGeetest() {
-        if (!this.getToken) return ""
-        try {
-            let res = await this.getData('bbsGetCaptcha', false)
-            // let challenge = res.data["challenge"]
-            // await this.getData("geeType", res.data, false)
-            res.data.getToken = this.getToken
-            res = await this.getData("validate", res.data, false)
-            if (res?.data?.validate) {
-                res = await this.getData("bbsCaptchaVerify", res.data, false)
-                return res["data"]["challenge"]
-            }
-        } catch (error) {
-            //大概率是数据空导致报错这种情况很少见捏，所以你可以忽略不看
-            Bot.logger.error('[validate][接口请求]异常信息：' + error)
-            return ""
-        }
-        return ""
-    }
-
-    async geetest(data) {
-        if (!this.getToken) return ""
-        try {
-            data.getToken = this.getToken
-            let res = await this.getData("validate", data, false)
-            if (res?.data?.validate) {
-                let validate = res?.data?.validate
-                return validate
-            }
-        } catch (error) {
-            //大概率是数据空导致报错这种情况很少见捏，所以你可以忽略不看
-            Bot.logger.error('[validate][接口请求]异常信息：' + error)
-            return ""
-        }
-        return ""
-    }
+    // [本地修改] bbsGeetest / geetest 已移除（外部打码功能不再使用，改为设备指纹重试）
 
     getyunToken(e) {
         let file = `${this.yunPath}${e.user_id}.yaml`
@@ -682,7 +605,7 @@ export default class user {
         if (!stokens) {
             return true;
         }
-        if (!cookie.includes("login_ticket") && (isV3 && !skuid?.login_ticket)) {
+        if (!cookie.includes("login_ticket") && !skuid?.login_ticket) {
             return false;
         }
         let flot = await this.stoken(cookie, e)
@@ -699,26 +622,12 @@ export default class user {
 
     async getCookie(e) {
         let skuid, cookie, uid
-        if (isV3) {
-            skuid = await gsCfg.getBingCookie(e.user_id); 
-            cookie = skuid?.ck;
-            uid = skuid?.item;
-            if (!uid && e?.user?.getUid) {
-                uid = e?.user?.getUid('gs')
-                cookie = e?.user?.mysUser?.ck
-            }
-            // if (!uid && e.user) { //获取uid为空时进行后续处理获取 (临时处理方式后续会进行解耦以避免这种情况。。待咕中.)s
-            // }
-        } else {
-            if (NoteCookie[e.user_id]) {
-                cookie = NoteCookie[e.user_id].cookie;
-                uid = NoteCookie[e.user_id].uid;
-                skuid = NoteCookie[e.user_id];
-            } else if (BotConfig.dailyNote && BotConfig.dailyNote[e.user_id]) {
-                cookie = BotConfig.dailyNote[e.user_id].cookie;
-                uid = BotConfig.dailyNote[e.user_id].uid;
-                skuid = BotConfig.NoteCookie[e.user_id];
-            }
+        skuid = await gsCfg.getBingCookie(e.user_id); 
+        cookie = skuid?.ck;
+        uid = skuid?.item;
+        if (!uid && e?.user?.getUid) {
+            uid = e?.user?.getUid('gs')
+            cookie = e?.user?.mysUser?.ck
         }
         if (!uid) {
             uid = e.runtime?.user?._regUid
@@ -741,9 +650,7 @@ export default class user {
         const map = await utils.getCookieMap(cookie);
         let loginTicket = map?.get("login_ticket");
         const loginUid = map?.get("login_uid") ? map?.get("login_uid") : map?.get("ltuid");
-        if (isV3) {
-            loginTicket = gsCfg.getBingCookie(e.user_id).login_ticket
-        }
+        loginTicket = gsCfg.getBingCookie(e.user_id).login_ticket
         let mhyapi = new miHoYoApi(this.e);
         let res = await mhyapi.getData("bbsStoken", {
             loginUid,

@@ -1,6 +1,8 @@
 import User from "../model/user.js"
 import moment from 'moment';
 import lodash from 'lodash'
+// [本地修改] 签到耗时历史，用于「预计X秒」
+import { getEstimate, saveTime } from "../model/signTime.js"
 import {
 	Data
 } from "../components/index.js";
@@ -12,7 +14,8 @@ export const rule = {
 		describe: "米社规则签到"
 	},
 	bbsSign: {
-		reg: `^#*(米游社|mys|社区|米游币|米币)(${lodash.map(ForumData,v=> v.otherName.join('|')).join('|')}|全部)?签到$`,
+		// [本地修改] 签到/打卡都能命中（如 #米游社打卡、#米游社星铁打卡）
+		reg: `^#*(米游社|mys|社区|米游币|米币)(${lodash.map(ForumData,v=> v.otherName.join('|')).join('|')}|全部)?(签到|打卡)$`,
 		describe: "米游社米游币签到"
 	},
 	cloudSign:{
@@ -32,14 +35,25 @@ export const rule = {
 		reg: `^#*全部签到$`,
 		describe: "全部签到"
 	},
-	// [本地修改] 全部用户签到
+	// [本地修改] 全部用户签到：#全部用户签到 / #全部用户原神签到 / #全部用户星铁签到 / #全部用户米游币签到 / #全部用户云原神签到 / #全部用户游戏签到
 	allUserSign: {
-		reg: `^#*全部用户(原神|崩坏3|崩坏2|未定事件簿|大别野|崩坏星穹铁道|绝区零|米游社|米游币|云原神|游戏)?签到$`,
+		reg: `^#*(全部|所有)用户(${lodash.map(ForumData, v => v.otherName.join('|')).join('|')}|米游社|米游币|米币|mys|云原神|游戏)?签到$`,
 		describe: "全部用户签到"
 	},
-	signTask:{
-		reg: `^#((米游币|云原神|米社(原神|崩坏3|崩坏2|未定事件簿)*))全部签到$`,
-		describe: "米游币、云原神查询"
+	// [本地修改] 打卡联调：不看额度，直接请求一次 signIn 看原始返回（主人专用）
+	signTest: {
+		reg: `^#*打卡测试(.*)$`,
+		describe: "打卡接口联调"
+	},
+	// [本地修改] 绑定设备指纹（遇到验证码时用该设备重试）
+	bindDevice: {
+		reg: `^#*(绑定设备|设备绑定)([\\s\\S]*)$`,
+		describe: "绑定米游社设备指纹"
+	},
+	// [本地修改] 查询自己已绑定的设备指纹
+	deviceInfo: {
+		reg: `^#*(设备信息|我的设备|设备查询)$`,
+		describe: "查询已绑定的设备指纹"
 	},
 }
 export async function cloudSign(e){
@@ -106,7 +120,7 @@ export async function bbsSign(e) {
 	let res = await user.bbsSeachSign()
 	if(res.isOk&&res?.data?.can_get_points!==0){
 		let raw = e.msg
-		let msg = raw.replace(/(米游社|mys|社区|米游币|米币|签到|#|全部)/g,"")
+		let msg = raw.replace(/(米游社|mys|社区|米游币|米币|签到|打卡|#|全部)/g,"")
 		let forumData = /全部/.test(raw) ? user.getDataList("全部") : user.getDataList(msg || "原神")
 		e.reply(`开始尝试${forumData.map(v=>v.name).join('、')}打卡~`)
 		res=await user.getbbsSign(forumData)
@@ -117,49 +131,131 @@ export async function bbsSign(e) {
 	return true;
 }
 let START;
-// [本地修改] 全部签到：游戏 + 米游社 + 云原神，只签已绑定的
+// [本地修改] 打卡联调：忽略今日额度，直接请求一次 signIn，返回原始结果
+export async function signTest(e) {
+	if (!await checkAuth(e)) return true;
+	let user = new User(e);
+	let raw = e.msg.replace(/#|打卡测试|打卡|测试/g, "");
+	let forum = user.getDataList(raw || "原神")[0];
+	let before = await user.bbsSeachSign();
+	let res = await user.getData("bbsSign", forum, false);
+	let line = `社区：${forum.name}（gids ${forum.forumId}）\n接口返回：retcode=${res?.retcode} message=${res?.message}`;
+	let device = user.getDeviceInfo();
+	if (res?.retcode == 1034 && device?.device_id && device?.device_fp) {
+		res = await user.getData("bbsSign", Object.assign({}, forum, {
+			headers: {
+				'x-rpc-device_id': device.device_id,
+				'x-rpc-device_fp': device.device_fp
+			}
+		}), false);
+		line += `\n带设备重试：retcode=${res?.retcode} message=${res?.message}`;
+	}
+	e.reply(`${line}\n今日剩余(请求前)：${before?.data?.can_get_points ?? '未知'}\n原始data：${JSON.stringify(res?.data ?? {}).slice(0, 200)}`);
+	return true;
+}
+
+// [本地修改] 绑定设备：发送 #绑定设备{"device_id":"...","device_fp":"..."}
+export async function bindDevice(e) {
+	let user = new User(e);
+	let raw = e.msg.replace(/^#*/, "").replace(/绑定设备|设备绑定/, "").trim();
+	if (!raw) {
+		e.reply('格式：#绑定设备{"device_id":"...","device_fp":"..."}\n设备信息可从米游社 App 抓包获取（x-rpc-device_id / x-rpc-device_fp）');
+		return true;
+	}
+	let info;
+	try {
+		info = JSON.parse(raw);
+	} catch (error) {
+		e.reply('解析失败，请发送合法的 JSON~');
+		return true;
+	}
+	if (!info?.device_id || !info?.device_fp) {
+		e.reply('缺少 device_id 或 device_fp~');
+		return true;
+	}
+	user.saveDeviceInfo(info);
+	e.reply('绑定成功');
+	return true;
+}
+
+// [本地修改] 查询自己已绑定的设备信息
+export async function deviceInfo(e) {
+	let user = new User(e);
+	let info = user.getDeviceInfo();
+	if (!info?.device_id) {
+		e.reply('未绑定设备信息，发送 #绑定设备{"device_id":"...","device_fp":"..."} 进行绑定~');
+		return true;
+	}
+	e.reply(JSON.stringify({ device_id: info.device_id, device_fp: info.device_fp }));
+	return true;
+}
+// [本地修改] 全部签到：本人的 云原神 + 米币（开关开启时）+ 已绑定的全部游戏
 export async function allSign(e) {
 	let user = new User(e);
 	START = moment().unix();
 	user.skipUnbind = true;
+	Bot.logger.mark(`[全部签到] 开始 user:${e.user_id} 米币开关:${user.bbsPunch} 云原神token:${!!e.yuntoken}`);
+	let est = getEstimate('全部签到', 60)
+	await e.reply(`开始全部签到，预计${est}秒，请稍等~`);
 	let blocks = [];
 	if (e.yuntoken) {
 		let cloud = await user.cloudSign();
 		if (cloud?.message) blocks.push(`**云原神**\n${cloud.message}`);
+		Bot.logger.mark(`[全部签到] 云原神完成`);
 	}
-	let b = await user.bbsSeachSign();
-	if (b?.isOk && b?.data?.can_get_points !== 0) {
-		let resB = await user.getbbsSign(user.getDataList("原神"));
-		if (resB?.message?.trim()) blocks.push(resB.message.trim());
+	// [本地修改] 米币签到关闭时，全部签到不再包含米币
+	if (user.bbsPunch) {
+		let b = await user.bbsSeachSign();
+		if (b?.isOk && b?.data?.can_get_points !== 0) {
+			let resB = await user.getbbsSign(user.getDataList("原神"));
+			if (resB?.message?.trim()) blocks.push(resB.message.trim());
+		}
+		Bot.logger.mark(`[全部签到] 米币完成`);
 	}
 	let resA = await user.multiSign(user.getDataList("全部"), true);
+	Bot.logger.mark(`[全部签到] 游戏完成`);
 	if (resA?.message?.trim()) blocks.push(resA.message.trim());
 	await replyMsg(e, blocks.join('\n\n') || '没有可签到的账号~');
+	saveTime('全部签到', moment().unix() - START);
 	return true;
 }
 // [本地修改] 全部用户签到
+// #全部用户签到        全部用户：全部游戏 + 米币（开关开启时）+ 云原神
+// #全部用户X签到       全部用户的 X（游戏别名如 原神/星铁/星布谷地）
+// #全部用户游戏签到    全部用户：只签游戏
+// #全部用户米游币签到  全部用户：只签米币（开关关闭时提示）
+// #全部用户云原神签到  全部用户：只签云原神
 export async function allUserSign(e) {
 	if (!await checkAuth(e)) return true;
 	let user = new User(e);
 	START = moment().unix();
-	let target = e.msg.replace(/#|全部|所有|用户|签到/g, "");
-	if (/米游社|米游币/.test(target)) {
+	let body = e.msg.replace(/^#*/, "").replace(/全部|所有|用户|签到/g, "").trim();
+	let onlyGame = false;
+	if (/米游社|米游币|米币|mys/.test(body)) {
+		if (!user.bbsPunch) {
+			await e.reply('米币签到当前已关闭（config 里 isBbsSign: false），没有可执行的内容~');
+			return true;
+		}
 		await user.bbsTask(e);
 		return true;
 	}
-	if (/云原神/.test(target)) {
+	if (/云原神/.test(body)) {
 		await user.cloudTask(e);
 		return true;
 	}
-	if (/游戏/.test(target)) target = "";
+	if (/游戏/.test(body)) {
+		onlyGame = true;
+		body = "";
+	}
 	let oldMsg = e.msg;
-	e.msg = target;
+	e.msg = body || "全部";
 	await user.signTask(e);
-	if (!target) {
-		await user.bbsTask(e);
+	e.msg = oldMsg;
+	// 未指定游戏时才补米币和云原神，且米币受开关约束
+	if (!onlyGame && !body) {
+		if (user.bbsPunch) await user.bbsTask(e);
 		await user.cloudTask(e);
 	}
-	e.msg = oldMsg;
 	return true;
 }
 export async function sign(e) {
@@ -167,9 +263,16 @@ export async function sign(e) {
 	START = moment().unix();
 	let msg = e.msg.replace(/#|签到|井|米游社|mys|社区/g, "");
 	let ForumData = await user.getDataList(msg);
-	e.reply(`开始尝试${msg}签到\n预计${msg=='全部'?"60":"5-10"}秒~`)
+	// [本地修改] 指定单个游戏时不看 signlist 白名单
+	if (ForumData.length === 1) user.forceSign = true
+	let names = ForumData.map(v => v.name).join('、')
+	let timeKey = ForumData.length > 1 ? '全部' : names
+	// [本地修改] 预计秒数取历史实际耗时的平均值，样本不足时用默认值
+	let est = getEstimate(timeKey, ForumData.length > 1 ? 60 : 8)
+	e.reply(`开始签到${names}，预计${est}秒，请稍等~`)
 	let res = await user.multiSign(ForumData,true);
 	await replyMsg(e, res.message);
+	saveTime(timeKey, moment().unix() - START);
 	return true;
 }
 async function replyMsg(e, resultMessage) {

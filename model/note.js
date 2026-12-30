@@ -8,9 +8,6 @@ import {
 import moment from 'moment'
 import Common from "../components/Common.js";
 import gsCfg from './gsCfg.js'
-import {
-	isV3
-} from '../components/Changelog.js'
 const plugin = 'xiaoyao-cvs-plugin'
 const _path = process.cwd();
 let path_url = ["dailyNote", "xiaoyao_Note"];
@@ -139,12 +136,7 @@ export default class note {
 				val.dq_time = val.remained_time;
 				val.remained_time = new Date().getTime() + val.remained_time * 1000;
 				var urls_avatar_side = val.avatar_side_icon.split("_");
-				let Botcfg;
-				if (isV3) {
-					Botcfg = (await import(`file://${_path}/plugins/genshin/model/gsCfg.js`)).default;
-				} else {
-					Botcfg = YunzaiApps.mysInfo
-				}
+				let Botcfg = (await import(`file://${_path}/plugins/genshin/model/gsCfg.js`)).default;
 				let id = Botcfg.roleIdToName(urls_avatar_side[urls_avatar_side.length - 1].replace(
 					/(.png|.jpg)/g, ""));
 				let name = Botcfg.roleIdToName(id, true);

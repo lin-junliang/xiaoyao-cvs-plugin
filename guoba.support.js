@@ -1,5 +1,4 @@
 import path from 'path'
-import lodash from 'lodash'
 import {
 	Cfg
 } from "./components/index.js";

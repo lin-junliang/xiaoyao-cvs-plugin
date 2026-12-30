@@ -3,9 +3,6 @@ import {
 	Cfg
 } from "../components/index.js";
 import gsCfg from '../model/gsCfg.js'
-import {
-	isV3
-} from '../components/Changelog.js'
 import utils from "../model/mys/utils.js";
 const _path = process.cwd();
 
@@ -88,13 +85,8 @@ export async function getBasicVoide(e) {
 export async function roleInfo(e) {
 	let msg = e.msg.replace(/#|＃|信息|图鉴|命座|天赋|原牌|七圣召唤|七圣|动态|幻影/g, "");
 	let Botcfg, id, type = 'juese_tujian';
-	if (isV3) {
-		Botcfg = (await import(`file://${_path}/plugins/genshin/model/gsCfg.js`)).default;
-		id = Botcfg.roleNameToID(msg)
-	} else {
-		Botcfg = YunzaiApps.mysInfo
-		id = Botcfg.roleIdToName(msg);
-	}
+	Botcfg = (await import(`file://${_path}/plugins/genshin/model/gsCfg.js`)).default;
+	id = Botcfg.roleNameToID(msg)
 	let name;
 	if (["10000005", "10000007", "20000000"].includes(id+"")) {
 		if (!["风主", "岩主", "雷主", "草主", "水主", "火主"].includes(msg)) {

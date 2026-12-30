@@ -3,7 +3,6 @@ import schedule from "node-schedule";
 import {
 	AtlasAlias,getBasicVoide
 } from "./xiaoyao_image.js";
-import { srAtlasAlias} from './srGallery.js'
 import {
 	versionInfo,
 	help
@@ -40,12 +39,15 @@ import {
 	seach,
 	cookiesDocHelp,
 	signTask,
+	signTest,
 	allSign,
-	allUserSign
+	allUserSign,
+	bindDevice,
+	deviceInfo
 } from "./sign.js"
 import {
 	rule as topupLoginRule,
-	qrCodeLogin,UserPassMsg,UserPassLogin
+	qrCodeLogin,UserPassMsg,UserPassLogin,cancelQrCode
 } from './mhyTopUpLogin.js'
 export {
 	updateRes, updateTemp,
@@ -53,6 +55,7 @@ export {
 	cloudSign,qrCodeLogin,
 	seach, bindLogin_ticket,
 	bbsSign,UserPassMsg,UserPassLogin,
+	cancelQrCode,
 	gclog,
 	mytoken, getBasicVoide,
 	bindStoken,
@@ -63,16 +66,19 @@ export {
 	cloudToken,
 	Note_appoint,
 	signTask,
+	signTest,
 	pokeNote,
 	cookiesDocHelp,
 	allSign,
 	allUserSign,
+	bindDevice,
+	deviceInfo,
 	sysCfg,
 	help,
 	updCookie,
 	DailyNoteTask,
 	noteTask,
-	AtlasAlias,srAtlasAlias,
+	AtlasAlias,
 	Note,
 };
 import gsCfg from '../model/gsCfg.js';
@@ -90,10 +96,6 @@ let rule = {
 	AtlasAlias: {
 		reg: "^(#(.*)|.*图鉴)$",
 		describe: "角色、食物、怪物、武器信息图鉴",
-	},
-	srAtlasAlias: {
-		reg: "^((#|\\*)(.*)|.*图鉴)$",
-		describe: "sr 星穹铁道武器信息图鉴",
 	},
 	Note: {
 		reg: "^#*(多|全|全部)*(体力|树脂|查询体力|便笺|便签)$",

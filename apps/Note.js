@@ -1,8 +1,4 @@
-import fetch from "node-fetch";
 import fs from "fs";
-import {
-	isV3
-} from '../components/Changelog.js'
 import gsCfg from '../model/gsCfg.js'
 import {
 	Cfg,
@@ -30,108 +26,32 @@ export async function Note(e, {
 	}
 	let notes = new note(e);
 	let cookie, uid, res;
-	if (isV3) {
-		if (e.msg.replace(/全|全部/g, '多').includes('多')) {
-			let ck = await gsCfg.getBingCkSingle(e.user_id)
-			if (Object.keys(ck).length == 0) {
-				e.reply(`请先【#绑定cookie】`)
-				return true;
-			}
-			let sendMsg = []
-			e._reply = e.reply;
-			e.reply = ((msg) => {
-				sendMsg.push(msg)
-			})
-			if (Object.keys(ck).length > 1) {
-				e._reply(`多账号体力查询中请稍等...`)
-			}
-			for (let item of Object.keys(ck)) {
-				let res = await (await e.runtime.createMysApi(ck[item].uid, ck[item].ck)).getData('dailyNote')
-				await notes.getNote(ck[item].ck, ck[item].uid, res, { render })
-			}
-			e._reply(sendMsg)
+	if (e.msg.replace(/全|全部/g, '多').includes('多')) {
+		let ck = await gsCfg.getBingCkSingle(e.user_id)
+		if (Object.keys(ck).length == 0) {
+			e.reply(`请先【#绑定cookie】`)
 			return true;
 		}
-		let MysInfo = await import(`file://${_path}/plugins/genshin/model/mys/mysInfo.js`);
-		res = await MysInfo.default.get(e, 'dailyNote')
-		if (!res || res.retcode !== 0) return true
-		uid = e.uid;
-	} else {
-		if (NoteCookie[e.user_id]) {
-			cookie = NoteCookie[e.user_id].cookie;
-			uid = NoteCookie[e.user_id].uid;
-		} else if (BotConfig.dailyNote && BotConfig.dailyNote[e.user_id]) {
-			cookie = BotConfig.dailyNote[e.user_id].cookie;
-			uid = BotConfig.dailyNote[e.user_id].uid;
-		} else {
-			e.reply(`尚未配置，无法查询体力\n配置教程：${BotConfig.cookieDoc}`);
-			return true;
+		let sendMsg = []
+		e._reply = e.reply;
+		e.reply = ((msg) => {
+			sendMsg.push(msg)
+		})
+		if (Object.keys(ck).length > 1) {
+			e._reply(`正在查询多账号体力，请稍等~`)
 		}
-		const response = await getDailyNote(uid, cookie);
-		if (!response.ok) {
-			e.reply("米游社接口错误");
-			return true;
+		for (let item of Object.keys(ck)) {
+			let res = await (await e.runtime.createMysApi(ck[item].uid, ck[item].ck)).getData('dailyNote')
+			await notes.getNote(ck[item].ck, ck[item].uid, res, { render })
 		}
-		res = await response.json();
-		if (res.retcode == 10102) {
-			if (!e.openDailyNote) {
-				e.openDailyNote = true;
-				await openDailyNote(cookie); //自动开启
-				dailyNote(e);
-			} else {
-				e.reply("请先开启实时便笺数据展示");
-			}
-			return true;
-		}
-		if (res.retcode != 0) {
-			if (res.message == "Please login") {
-				Bot.logger.mark(`体力cookie已失效`);
-				e.reply(`体力cookie已失效，请重新配置\n注意：退出米游社登录cookie将会失效！`);
-				if (NoteCookie[e.user_id]) {
-					// await MysUser.delNote(NoteCookie[e.user_id]);
-					delete NoteCookie[e.user_id];
-					saveJson();
-				}
-			} else {
-				e.reply(`体力查询错误：${res.message}`);
-				Bot.logger.mark(`体力查询错误:${JSON.stringify(res)}`);
-			}
-
-			return true;
-		}
-
-		//redis保存uid
-		redis.set(`genshin:uid:${e.user_id}`, uid, {
-			EX: 2592000
-		});
-
-		//更新
-		if (NoteCookie[e.user_id]) {
-			NoteCookie[e.user_id].maxTime = new Date().getTime() + res.data.resin_recovery_time * 1000;
-			saveJson();
-		}
+		e._reply(sendMsg)
+		return true;
 	}
+	let MysInfo = await import(`file://${_path}/plugins/genshin/model/mys/mysInfo.js`);
+	res = await MysInfo.default.get(e, 'dailyNote')
+	if (!res || res.retcode !== 0) return true
+	uid = e.uid;
 	return await notes.getNote(cookie, uid, res, { render })
-}
-
-async function getDailyNote(uid, cookie) {
-	let mysApi = (await import(`file://${_path}/lib/app/mysApi.js`))
-	let {
-		url,
-		headers,
-		query,
-		body
-	} = mysApi.getUrl("dailyNote", uid);
-	headers.Cookie = cookie;
-	const response = await fetch(url, {
-		method: "get",
-		headers
-	});
-	return response;
-}
-export async function saveJson() {
-	let path = "data/NoteCookie/NoteCookie.json";
-	fs.writeFileSync(path, JSON.stringify(NoteCookie, "", "\t"));
 }
 
 export async function noteTask(e) {
@@ -184,18 +104,10 @@ export async function DailyNoteTask() {
 			e.reply = (msg) => {
 				sendMsg.push(msg)
 			};
-			let render;
-			if (isV3) {
-				let {
-					getRender
-				} = await import(`file://${_path}/plugins/xiaoyao-cvs-plugin/adapter/render.js`);
-				render = await getRender()
-			} else {
-				let {
-					getPluginRender
-				} = await import(`file://${_path}/lib/render.js`);
-				render = await getPluginRender()
-			}
+			let {
+				getRender
+			} = await import(`file://${_path}/plugins/xiaoyao-cvs-plugin/adapter/render.js`);
+			let render = await getRender()
 			let task = await Note(e, {
 				render
 			});

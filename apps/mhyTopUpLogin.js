@@ -1,6 +1,3 @@
-import {
-	isV3
-} from '../components/Changelog.js'
 import mys from "../model/mhyTopUpLogin.js"
 import Common from "../components/Common.js";
 import { bindStoken } from './user.js'
@@ -13,6 +10,11 @@ export const rule = {
 	qrCodeLogin: {
 		reg: `^#(扫码|二维码|辅助)(登录|绑定|登陆)$`,
 		describe: "扫码登录"
+	},
+	// [本地修改] 取消扫码：清掉未过期的扫码缓存，避免"前置二维码未扫描"卡住
+	cancelQrCode: {
+		reg: `^#*(取消扫码|取消二维码|取消绑定)$`,
+		describe: "取消扫码登录"
 	},
 	UserPassMsg: {
 		reg: `^#(账号|密码)(密码)?(登录|绑定|登陆)$`,
@@ -41,7 +43,8 @@ export async function qrCodeLogin(e, { render }) {
 	let res = await Mys.qrCodeLogin()
 	if (!res?.data) return false;
 	e._reply = e.reply
-	let sendMsg = [segment.at(e.user_id), '\n请扫码以完成绑定\n']
+	// [本地修改] 去掉开头的 @ 和换行，首行直接是文案
+	let sendMsg = ['请扫码以完成绑定']
 	e.reply = (msg) => {
 		sendMsg.push(msg)
 	}
@@ -62,8 +65,14 @@ export async function qrCodeLogin(e, { render }) {
 }
 
 
-export async function UserPassMsg(e) {
-	if (!e.isPrivate) {
+// [本地修改] 取消扫码：删除扫码缓存键，可立即重新发起扫码
+export async function cancelQrCode(e) {
+	await utils.redisDel(e.user_id, 'GetQrCode')
+	e.reply('已取消当前扫码，可以重新发 #扫码登录')
+	return true
+}
+
+export async function UserPassMsg(e) {	if (!e.isPrivate) {
 		return false;
 	}
 	let Mys = new mys(e)
@@ -87,13 +96,6 @@ export async function bindSkCK(e, res) {
 	e.isPrivate = true
 	await bindStoken(e, '1')
 	e.ck = res?.cookie, e.msg = res.cookie, e.raw_message = res.cookie;
-	if (isV3) {
-		let userck = (await import(`file://${_path}/plugins/genshin/model/user.js`)).default
-		await (new userck(e)).bing()
-	} else {
-		let {
-			bingCookie
-		} = (await import(`file://${_path}/lib/app/dailyNote.js`))
-		await bingCookie(e)
-	}
+	let userck = (await import(`file://${_path}/plugins/genshin/model/user.js`)).default
+	await (new userck(e)).bing()
 }

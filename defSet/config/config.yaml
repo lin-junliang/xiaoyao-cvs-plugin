@@ -14,13 +14,15 @@ isAllSign: false
 allSignTime: 0 2 0 * * ? 
 # 是否自动签到
 isSign: false
-# 默认签到游戏模板 仅支持 原神|崩坏3|崩坏2|未定事件簿
+# 默认签到游戏模板 支持 原神|崩坏3|崩坏2|未定事件簿|崩坏星穹铁道|星布谷地|绝区零
 signlist:
  - 原神
  - 崩坏3
  - 崩坏2
  - 未定事件簿
  - 崩坏星穹铁道
+ - 星布谷地
+ - 绝区零
 
 # 云原神是否自动签到
 isCloudSign: false
@@ -38,5 +40,8 @@ noteSetAuth: 2
 noteTask: 0 0/10 * * * ? 
 # 全局开关体力推送  关闭后不可操作体力推送相关内容 true开启 false 关闭
 isNoteTask: false
-# 验证码接口token
-getToken: 
+
+# [本地修改] 外部打码（getToken）功能已移除
+
+# [本地修改] 米游社打卡开关：true 才请求打卡接口，false 只提示需要验证码（retcode=1034）
+isBbsSign: false

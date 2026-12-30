@@ -4,9 +4,6 @@ import {
 	promisify
 } from 'node:util'
 import lodash from 'lodash'
-import {
-	isV3
-} from '../components/Changelog.js';
 const plugin = "xiaoyao-cvs-plugin"
 /**
  * 配置文件
@@ -35,14 +32,8 @@ class GsCfg {
 	  }
 	}
 	async getMasterQQ(){
-		let qq;
-		if(isV3){
-			let config=(await import(`file://${_path}/lib/config/config.js`)).default
-			qq=config.masterQQ[0]
-		}else{
-			qq=BotConfig.masterQQ[0]
-		}
-		return qq
+		let config=(await import(`file://${_path}/lib/config/config.js`)).default
+		return config.masterQQ[0]
 	}
 	/** 读取用户绑定的ck */
 	async getBingCk() {
@@ -139,6 +130,29 @@ class GsCfg {
 			ck.push(tmp)
 		})
 		return ck
+	}
+	/** [本地修改] 读取所有绑定了 stoken 的 QQ（data/yaml/<QQ>.yaml），全用户任务用这个池 */
+	getBingStokenQQ() {
+		let res = {}
+		let dir = `plugins/${plugin}/data/yaml/`
+		if (!fs.existsSync(dir)) return res
+		for (let file of fs.readdirSync(dir).filter(v => v.endsWith('.yaml'))) {
+			let qq = file.replace(/\.yaml$/, '')
+			let tmp
+			try {
+				tmp = YAML.parse(fs.readFileSync(`${dir}${file}`, 'utf8'))
+			} catch (error) {
+				continue
+			}
+			let first = Object.values(tmp || {})[0]
+			if (!first) continue
+			res[qq] = {
+				qq,
+				ltuid: first.stuid,
+				cookie: first.mid ? `stuid=${first.stuid};stoken=${first.stoken};mid=${first.mid};` : `stuid=${first.stuid};stoken=${first.stoken};ltoken=${first.ltoken};`
+			}
+		}
+		return res
 	}
 	getBingCkSingle(userId) {
 		let file = `./data/MysCookie/${userId}.yaml`

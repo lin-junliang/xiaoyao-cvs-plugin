@@ -1,5 +1,5 @@
 import { Cfg } from "./index.js";
-import { currentVersion, yunzaiVersion,isV3 } from "./Changelog.js";
+import { currentVersion, yunzaiVersion } from "./Changelog.js";
 export const render = async function (path, params, cfg) {
   let paths = path.split("/");
   let { render, e } = cfg;
@@ -22,7 +22,7 @@ export const render = async function (path, params, cfg) {
   },"png");
  let ret = true
   if (base64) {
-    ret = isV3 ? await e.reply(base64) : await e.reply(segment.image(`base64://${base64}`))
+    ret = await e.reply(base64)
   }
   return cfg.retMsgId ? ret : true
 }
@@ -44,7 +44,7 @@ export const render_path = async function (path, params, cfg,path_) {
   });
  let ret = true
   if (base64) {
-    ret = isV3 ? await e.reply(base64) : await e.reply(segment.image(`base64://${base64}`))
+    ret = await e.reply(base64)
   }
   return cfg.retMsgId ? ret : true
 }

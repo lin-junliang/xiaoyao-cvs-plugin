@@ -1,8 +1,8 @@
-const APP_VERSION = "2.70.1";
+const APP_VERSION = "2.117.0"; // [本地修改] 对齐米游社当前版本
 const mhyVersion = "2.11.1";   
 const passVersion = "2.44.0"; 
 const salt = "S9Hrn38d2b55PamfIR9BNA3Tx9sQTOem"; //k2
-const salt2 = "LyD1rXqMv2GJhnwdvCBjFOKGiKuLY3aO"; //x6
+const salt2 = "t0qEgfub6cvueAPgR5m9aQWWVciEer7v"; //x6 [本地修改] 对齐 2.117.0 的签名盐
 const saltWeb = "sjdNFJB7XxyDWGIAk0eTV8AOCfMJmyEo";//lk2
 const oldsalt = "z8DRIUjNDT7IT5IZXvrUAxyupA1peND9";
 const passSalt = 'JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS';
@@ -237,24 +237,26 @@ const boards = {
 	},
 	zzz: {
 		forumid: 57,
+		key: 'zzz',
 		name: "绝区零",
 		actid: 'e202406242138391',
 		biz:'nap_cn',
 		osbiz: 'nap_global',
 		zzz_Api:'https://act-nap-api.mihoyo.com',
 		url: "https://bbs.mihoyo.com/zzz/",
+		// [本地修改] 绝区零签到接口路径是 /event/luna/zzz/，原来少了 /zzz 这段，签到会失败且接口不返回 message
 		signUrl(data, type, api) {  //预留方法方便后续迭代
 			let dataUrl = {}
 			switch (type) {
 				case "isSign":
 					dataUrl = {
-						url: `${this.zzz_Api}/event/luna/info`,
+						url: `${this.zzz_Api}/event/luna/zzz/info`,
 						query: `lang=zh-cn&region=${data.region}&act_id=${this.actid}&uid=${data.game_uid}`
 					}
 					break;
 				case "sign":
 					dataUrl = {
-						url: `${this.zzz_Api}/event/luna/sign`,
+						url: `${this.zzz_Api}/event/luna/zzz/sign`,
 						body: {
 							region: data.region,
 							act_id: this.actid,
@@ -264,7 +266,7 @@ const boards = {
 					break;
 				case "home":
 					dataUrl = {
-						url: `${this.zzz_Api}/event/luna/home`,
+						url: `${this.zzz_Api}/event/luna/zzz/home`,
 						query: `lang=zh-cn&act_id=${this.actid}`
 					}
 					break;
@@ -282,6 +284,8 @@ const boards = {
 		biz: 'hyg_cn',
 		osbiz: 'hyg_global',
 		actid: 'e202611241658231',
+		// [本地修改] 星布谷地签到的 luna 接口带 /hyg 路径段，原来少了这段会返回「活动已结束 (-500012)」
+		hyg_Api: 'https://api-takumi.mihoyo.com',
 		name: '星布谷地',
 		url: "https://www.miyoushe.com/planet/",
 		signUrl(data, type, api) {
@@ -289,13 +293,13 @@ const boards = {
 			switch (type) {
 				case "isSign":
 					dataUrl = {
-						url: `${api}/event/luna/info`,
+						url: `${this.hyg_Api}/event/luna/hyg/info`,
 						query: `region=${data.region}&act_id=${this.actid}&uid=${data.game_uid}`
 					}
 					break;
 				case "sign":
 					dataUrl = {
-						url: `${api}/event/luna/sign`,
+						url: `${this.hyg_Api}/event/luna/hyg/sign`,
 						body: {
 							region: data.region,
 							act_id: this.actid,
@@ -305,7 +309,7 @@ const boards = {
 					break;
 				case "home":
 					dataUrl = {
-						url: `${api}/event/luna/home`,
+						url: `${this.hyg_Api}/event/luna/hyg/home`,
 						query: `act_id=${this.actid}`
 					}
 					break;

@@ -1,13 +1,7 @@
 import utils from '../model/mys/utils.js';
 import {
-	Cfg,
-	Data
+	Cfg
 } from "../components/index.js";
-import moment from 'moment';
-import Common from "../components/Common.js";
-import {
-	isV3
-} from '../components/Changelog.js';
 import gsCfg from '../model/gsCfg.js';
 import fs from "fs";
 import YAML from 'yaml'
@@ -57,7 +51,7 @@ const yunpath = `${_path}/plugins/xiaoyao-cvs-plugin/data/yunToken/`;
 // [本地修改] 签到查询改文本回复，不再出图
 export async function userInfo(e) {
 	let user = new User(e);
-	e.reply("正在获取角色信息请稍等...")
+	e.reply("正在查询签到状态，请稍等~")
 	let message = await user.getSignStatusText()
 	e.reply(message || "未获取到角色信息~")
 	return true
@@ -69,7 +63,7 @@ export async function gcPaylog(e) {
 	let redis_Data = await redis.get(`xiaoyao:gcPaylog:${e.user_id}`);
 	if (redis_Data) {
 		let time = redis_Data * 1 - Math.floor(Date.now() / 1000);
-		e.reply(`请求过快,请${time}秒后重试...`);
+		e.reply(`请求过快，请${time}秒后重试~`);
 		return true;
 	}
 	let isGet = /导出|获取/.test(e.msg)
@@ -85,7 +79,7 @@ export async function gcPaylog(e) {
 	e.msg = url
 	// e.reply(e.msg)
 	let sendMsg = [];
-	e.reply("充值记录获取中请稍等...")
+	e.reply("正在获取充值记录，请稍等~")
 	e._reply = e.reply;
 	e.reply = (msg) => {
 		sendMsg.push(msg)
@@ -97,19 +91,13 @@ export async function gcPaylog(e) {
 		redis.set(`xiaoyao:gcPaylog:${e.user_id}`, Math.floor(Date.now() / 1000) + time, { //数据写入缓存避免重复请求
 			EX: time
 		});
-		if (isV3) {
-			let { payLog } = (await import(`file://${_path}/plugins/genshin/apps/payLog.js`))
-			let pl = (new payLog())
-			e.isGroup = false;
-			pl.e = e
-			await pl.getAuthKey(e)
-			e._reply(sendMsg[1]);
-			return true;
-			// await (new payLog()).payLog(e)
-		} else {
-			e._reply(`V2暂不支持`);
-			return false
-		}
+		let { payLog } = (await import(`file://${_path}/plugins/genshin/apps/payLog.js`))
+		let pl = (new payLog())
+		e.isGroup = false;
+		pl.e = e
+		await pl.getAuthKey(e)
+		e._reply(sendMsg[1]);
+		return true;
 	}
 	await utils.replyMake(e, sendMsg, 1)
 	return true;
@@ -120,7 +108,7 @@ export async function gclog(e) {
 	let redis_Data = await redis.get(`xiaoyao:gclog:${e.user_id}`);
 	if (redis_Data) {
 		let time = redis_Data * 1 - Math.floor(Date.now() / 1000);
-		e.reply(`请求过快,请${time}秒后重试...`);
+		e.reply(`请求过快，请${time}秒后重试~`);
 		return true;
 	}
 	let isGet = /导出|获取/.test(e.msg)
@@ -136,7 +124,7 @@ export async function gclog(e) {
 	e.msg = url
 	// e.reply(e.msg)
 	let sendMsg = [];
-	e.reply("抽卡记录获取中请稍等...")
+	e.reply("正在获取抽卡记录，请稍等~")
 	e._reply = e.reply;
 	e.reply = (msg) => {
 		sendMsg.push(msg)
@@ -144,16 +132,8 @@ export async function gclog(e) {
 	if (isGet) {
 		sendMsg = [...sendMsg, ...[1, `uid:${e.uid}`, e.msg]]
 	} else {
-		if (isV3) {
-			let gclog = (await import(`file://${_path}/plugins/genshin/model/gachaLog.js`)).default
-			await (new gclog(e)).logUrl()
-		} else {
-			let {
-				bing
-			} = (await import(`file://${_path}/lib/app/gachaLog.js`))
-			e.isPrivate = true;
-			await bing(e)
-		}
+		let gclog = (await import(`file://${_path}/plugins/genshin/model/gachaLog.js`)).default
+		await (new gclog(e)).logUrl()
 	}
 	await utils.replyMake(e, sendMsg, 1)
 	let time = (configData.gclogEx || 5) * 60
@@ -341,17 +321,9 @@ export async function updCookie(e) {
 		if (isGet) {
 			sendMsg = [...sendMsg, ...[`uid:${stoken[item].uid}`, e.msg]]
 		} else {
-			if (isV3) {
-				let userck = (await import(`file://${_path}/plugins/genshin/model/user.js`)).default
-				e.ck = e.msg;
-				await (new userck(e)).bing()
-			} else {
-				let {
-					bingCookie
-				} = (await import(`file://${_path}/lib/app/dailyNote.js`))
-				e.isPrivate = true;
-				await bingCookie(e)
-			}
+			let userck = (await import(`file://${_path}/plugins/genshin/model/user.js`)).default
+			e.ck = e.msg;
+			await (new userck(e)).bing()
 		}
 	}
 	await utils.replyMake(e, sendMsg, 0)
