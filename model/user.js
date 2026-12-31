@@ -8,6 +8,9 @@ import {
     Data
 } from "../components/index.js";
 import moment from 'moment'
+// [本地修改] 签到时 ck 失效先用 stoken 刷新重试；汇总结果合并转发
+import { refreshCk } from './ckRefresh.js'
+import common from '../../../lib/common/common.js'
 
 const _path = process.cwd();
 const plugin = "xiaoyao-cvs-plugin"
@@ -98,6 +101,7 @@ export default class user {
     async multiSign(forumData, isCk = false) {
         let upData = [],
             blocks = [];
+        this.ckRefreshTried = false
         if (isCk) {
             await this.cookie(this.e)
         }
@@ -114,10 +118,21 @@ export default class user {
                 res = await this.getData("userGameInfo", forum, false)
                 await utils.sleepAsync(3000) //等几毫秒免得请求太频繁了
                 if (res.retcode === -100) {
-                    return {
-                        message: `用户：${this.e.user_id}：cookie失效`,
-                        upData
-                    };
+                    // [本地修改] ck 失效先刷新一次并重试，仍失效则记录并跳过该用户剩余游戏
+                    if (!this.ckRefreshTried) {
+                        this.ckRefreshTried = true
+                        let ltuid = /(?:ltuid|stuid)=(\d+)/.exec(this.e?.cookie || '')?.[1]
+                        let newCk = await refreshCk(this.e, ltuid, this.e?.uid)
+                        if (newCk) {
+                            this.e.cookie = newCk
+                            Bot.logger.mark(`[签到][ck刷新] user:${this.e.user_id} 刷新成功，重试 ${forum.name}`)
+                            res = await this.getData("userGameInfo", forum, false)
+                        }
+                    }
+                    if (res?.retcode === -100) {
+                        blocks.push(`**${forum.name}**\n用户：${this.e.user_id}：cookie失效`)
+                        break;
+                    }
                 }
                 if (res?.data?.list?.length === 0 || !res?.data?.list) {
                     // [本地修改] skipUnbind 时未绑定该游戏直接跳过，不输出任何内容
@@ -345,6 +360,9 @@ export default class user {
             await utils.sleepAsync(lodash.random(1, 20) * 1000)
         }
         let _reply = e.reply
+        // [本地修改] 手动触发时汇总成一个转发，不再逐用户刷屏
+        let triggerE = e
+        let userBlocks = []
         let msg = e?.msg;
         //暂时先这样吧，等有空再优化~
         this.allSign = {
@@ -417,13 +435,20 @@ export default class user {
                 }
             };
             e.reply(res.message)
-            e.reply(res.message)
+            userBlocks.push(`**QQ：${user_id}**\n${res.message}`)
             await utils.sleepAsync(15000);
         }
         msg = `米社签到任务完成\n` + this.allSign.sendReply()
         Bot.logger.mark(msg);
         if (mul) {
-            _reply(msg)
+            let blocks = [...userBlocks, msg]
+            let forward = null
+            try {
+                forward = await common.makeForwardMsg(triggerE, blocks, '全部用户签到')
+            } catch (error) {
+                Bot.logger.error(`[转发] 全部用户签到发送失败：${error?.message || error}`)
+            }
+            _reply(forward || blocks.join('\n\n'))
         } else {
             await utils.relpyPrivate(await gsCfg.getMasterQQ(), msg)
         }

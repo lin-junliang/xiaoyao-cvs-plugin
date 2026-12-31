@@ -1,6 +1,8 @@
 import User from "../model/user.js"
 import moment from 'moment';
 import lodash from 'lodash'
+// [本地修改] 签到结果用合并转发发送，避免长文本刷屏
+import common from "../../../lib/common/common.js"
 // [本地修改] 签到耗时历史，用于「预计X秒」
 import { getEstimate, saveTime } from "../model/signTime.js"
 import {
@@ -231,7 +233,7 @@ export async function allSign(e) {
 	let resA = await user.multiSign(user.getDataList("全部"), true);
 	Bot.logger.mark(`[全部签到] 游戏完成`);
 	if (resA?.message?.trim()) blocks.push(resA.message.trim());
-	await replyMsg(e, blocks.join('\n\n') || '没有可签到的账号~');
+	await replyForward(e, blocks, '全部签到');
 	saveTime('全部签到', moment().unix() - START);
 	return true;
 }
@@ -296,4 +298,22 @@ async function replyMsg(e, resultMessage) {
 	Bot.logger.info(`运行结束, 用时 ${END - START} 秒`);
 	resultMessage += `\n用时 ${END - START} 秒`;
 	e.reply(resultMessage);
+}
+/** [本地修改] 多块结果合并成一条转发消息，避免刷屏；转发失败时退回纯文本 */
+async function replyForward(e, blocks, title) {
+	const END = moment().unix();
+	Bot.logger.info(`运行结束, 用时 ${END - START} 秒`);
+	blocks = (blocks || []).filter(v => v && String(v).trim());
+	if (!blocks.length) blocks.push('没有可签到的账号~');
+	blocks.push(`用时 ${END - START} 秒`);
+	try {
+		let forward = await common.makeForwardMsg(e, blocks, title);
+		if (forward) {
+			e.reply(forward);
+			return;
+		}
+	} catch (error) {
+		Bot.logger.error(`[转发] 发送失败，退回文本：${error?.message || error}`);
+	}
+	e.reply(blocks.join('\n\n'));
 }
