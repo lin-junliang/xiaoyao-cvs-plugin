@@ -344,14 +344,9 @@ export default class user {
         mysTask = true;
         let userIdkeys = Object.keys(userIdList);
         let tips = ['开始米社签到任务']
-        let time = userIdkeys.length * 25 + 5 + (userIdkeys.length / 3 * 60)
-        let finishTime = moment().add(time, 's').format('MM-DD HH:mm:ss')
+        // [本地修改] 全部用户签到只报人数，不再输出预计耗时与完成时间
         tips.push(`\n签到用户：${userIdkeys.length}个`)
-        tips.push(`\n预计需要：${this.countTime(time)}`)
-        if (time > 120) {
-            tips.push(`\n完成时间：${finishTime}`)
-        }
-        Bot.logger.mark(`签到用户:${userIdkeys.length}个，预计需要${this.countTime(time)} ${finishTime} 完成`)
+        Bot.logger.mark(`签到用户:${userIdkeys.length}个`)
         if (mul) {
             await this.e.reply(tips)
             if (this.e.msg.includes('force')) this.force = true
@@ -467,14 +462,9 @@ export default class user {
             return false
         }
         let tips = ['开始云原神签到任务']
-        let time = userIdList.length * 3.5 + 5
-        let finishTime = moment().add(time, 's').format('MM-DD HH:mm:ss')
+        // [本地修改] 全部用户任务只报人数，不再输出预计耗时与完成时间
         tips.push(`\n签到用户：${userIdList.length}个`)
-        tips.push(`\n预计需要：${this.countTime(time)}`)
-        if (time > 120) {
-            tips.push(`\n完成时间：${finishTime}`)
-        }
-        Bot.logger.mark(`签到用户:${userIdList.length}个，预计需要${this.countTime(time)} ${finishTime} 完成`)
+        Bot.logger.mark(`签到用户:${userIdList.length}个`)
         if (mul) {
             await this.e.reply(tips)
         } else {
@@ -516,17 +506,6 @@ export default class user {
         cloudTask = false;
     }
 
-    countTime(time) {
-        let hour = Math.floor((time / 3600) % 24)
-        let min = Math.floor((time / 60) % 60)
-        let sec = Math.floor(time % 60)
-        let msg = ''
-        if (hour > 0) msg += `${hour}小时`
-        if (min > 0) msg += `${min}分钟`
-        if (sec > 0) msg += `${sec}秒`
-        return msg
-    }
-
     async bbsTask(e = "") {
         let mul = e;
         // [本地修改] 打卡开关关闭时直接跳过，不再做米币任务
@@ -551,14 +530,9 @@ export default class user {
             return false
         }
         let tips = ['开始米游币签到任务']
-        let time = userIdList.length * 100 + 5
-        let finishTime = moment().add(time, 's').format('MM-DD HH:mm:ss')
+        // [本地修改] 全部用户任务只报人数，不再输出预计耗时与完成时间
         tips.push(`\n签到用户：${userIdList.length}个`)
-        tips.push(`\n预计需要：${this.countTime(time)}`)
-        if (time > 120) {
-            tips.push(`\n完成时间：${finishTime}`)
-        }
-        Bot.logger.mark(`签到用户:${userIdList.length}个，预计需要${this.countTime(time)} ${finishTime} 完成`)
+        Bot.logger.mark(`签到用户:${userIdList.length}个`)
         if (mul) {
             await this.e.reply(tips)
             if (this.e.msg.includes('force')) this.force = true

@@ -35,8 +35,11 @@ import {
 	signTest,
 	allSign,
 	allUserSign,
+	deviceRule,
 	bindDevice,
-	deviceInfo
+	deviceInfo,
+	deviceHelp,
+	unbindDevice
 } from "./sign.js"
 import {
 	rule as topupLoginRule,
@@ -68,6 +71,8 @@ export {
 	allUserSign,
 	bindDevice,
 	deviceInfo,
+	deviceHelp,
+	unbindDevice,
 	sysCfg,
 	help,
 	updCookie,
@@ -96,6 +101,8 @@ let rule = {
 		reg: "^(查询)?体力$",
 		describe: "同时查询三个游戏体力",
 	},
+	// [本地修改] 设备指纹类指令必须在 AtlasAlias 兜底（#任意内容）之前注册，否则会被吞掉
+	...deviceRule,
 	AtlasAlias: {
 		reg: "^(#(.*)|.*图鉴)$",
 		describe: "角色、食物、怪物、武器信息图鉴",

@@ -3,8 +3,6 @@ import moment from 'moment';
 import lodash from 'lodash'
 // [本地修改] 签到结果用合并转发发送，避免长文本刷屏
 import common from "../../../lib/common/common.js"
-// [本地修改] 签到耗时历史，用于「预计X秒」
-import { getEstimate, saveTime } from "../model/signTime.js"
 import {
 	Data
 } from "../components/index.js";
@@ -47,17 +45,21 @@ export const rule = {
 		reg: `^#*打卡测试(.*)$`,
 		describe: "打卡接口联调"
 	},
-	// [本地修改] 绑定设备指纹（遇到验证码时用该设备重试）
+}
+// [本地修改] 设备指纹相关规则单独导出，需在 AtlasAlias 兜底规则之前注册，否则会被“#任意内容”吞掉
+export const deviceRule = {
 	bindDevice: {
 		reg: `^#*(绑定设备|设备绑定)([\\s\\S]*)$`,
 		describe: "绑定米游社设备指纹"
 	},
-	// [本地修改] 查询自己已绑定的设备指纹
 	deviceInfo: {
 		reg: `^#*(设备信息|我的设备|设备查询)$`,
 		describe: "查询已绑定的设备指纹"
 	},
-	// [本地修改] 解绑已绑定的设备指纹
+	deviceHelp: {
+		reg: `^#*(绑定帮助|设备帮助|设备教程)$`,
+		describe: "设备绑定帮助"
+	},
 	unbindDevice: {
 		reg: `^#*(解绑设备|设备解绑)$`,
 		describe: "解绑米游社设备指纹"
@@ -207,13 +209,34 @@ export async function unbindDevice(e) {
 	e.reply('已解绑设备信息，签到遇到验证码时不再用该设备重试');
 	return true;
 }
+
+// [本地修改] 设备绑定帮助：分节点合并转发，转发失败退回文本
+export async function deviceHelp(e) {
+	let blocks = [
+		'获取设备信息 · 方法一（通用）\n1. 用抓包软件抓米游社 App 的请求（iOS 可用 Stream）\n2. 在请求头里找到 x-rpc-device_id 与 x-rpc-device_fp\n3. 自行拼成：\n{"device_id":"x-rpc-device_id的内容","device_fp":"x-rpc-device_fp的内容"}',
+		'获取设备信息 · 方法二（仅安卓）\n1. 下载并安装下面的 APK：\nhttps://ghproxy.mihomo.me/https://raw.githubusercontent.com/forchannot/get_device_info/main/app/build/outputs/apk/debug/app-debug.apk\n2. 打开后点击按钮复制',
+		'绑定设备\n1. 给机器人发送：#绑定设备{"device_id":"...","device_fp":"..."}\n（设备信息直接跟在指令后面，不加 + 号或其他字）\n2. 提示「绑定成功」即完成'
+	]
+	try {
+		let forward = await common.makeForwardMsg(e, blocks, '设备绑定帮助')
+		if (forward) {
+			await e.reply(forward)
+			return true
+		}
+	} catch (error) {
+		Bot.logger.error(`[设备帮助] 转发失败，退回文本：${error?.message || error}`)
+	}
+	e.reply(blocks.join('\n\n————\n\n'))
+	return true
+}
 // [本地修改] 全部签到：本人的 云原神 + 米币（开关开启时）+ 已绑定的全部游戏
 export async function allSign(e) {
 	let user = new User(e);
 	START = moment().unix();
 	user.skipUnbind = true;
 	Bot.logger.mark(`[全部签到] 开始 user:${e.user_id} 米币开关:${user.bbsPunch} 云原神token:${!!e.yuntoken}`);
-	let est = getEstimate('全部签到', 60)
+	// [本地修改] 预计秒数固定，不再按历史耗时动态调整
+	let est = 60
 	await e.reply(`开始全部签到，预计${est}秒，请稍等~`);
 	let blocks = [];
 	if (e.yuntoken) {
@@ -234,7 +257,6 @@ export async function allSign(e) {
 	Bot.logger.mark(`[全部签到] 游戏完成`);
 	if (resA?.message?.trim()) blocks.push(resA.message.trim());
 	await replyForward(e, blocks, '全部签到');
-	saveTime('全部签到', moment().unix() - START);
 	return true;
 }
 // [本地修改] 全部用户签到
@@ -284,13 +306,11 @@ export async function sign(e) {
 	// [本地修改] 指定单个游戏时不看 signlist 白名单
 	if (ForumData.length === 1) user.forceSign = true
 	let names = ForumData.map(v => v.name).join('、')
-	let timeKey = ForumData.length > 1 ? '全部' : names
-	// [本地修改] 预计秒数取历史实际耗时的平均值，样本不足时用默认值
-	let est = getEstimate(timeKey, ForumData.length > 1 ? 60 : 8)
+	// [本地修改] 预计秒数固定，不再按历史耗时动态调整
+	let est = 10
 	e.reply(`开始签到${names}，预计${est}秒，请稍等~`)
 	let res = await user.multiSign(ForumData,true);
 	await replyMsg(e, res.message);
-	saveTime(timeKey, moment().unix() - START);
 	return true;
 }
 async function replyMsg(e, resultMessage) {
