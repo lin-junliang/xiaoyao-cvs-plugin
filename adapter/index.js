@@ -68,16 +68,19 @@ export class atlas extends plugin {
   async ckErr (e, args = {}) {
     let { mysInfo, mysApi, type, data } = args
     let ckUser = mysInfo?.ckUser
-    if (!ckUser || !mysApi?.getData) return null
-    let ck = await refreshCk(e, ckUser.ltuid, mysInfo.uid)
+    let uid = mysInfo?.uid || mysApi?.uid
+    if (!uid || !mysApi?.getData) return null
+    let ck = await refreshCk(e, ckUser?.ltuid, uid)
     if (!ck) return null
     mysApi.cookie = ck
-    if (mysInfo.ckInfo) mysInfo.ckInfo.ck = ck
-    ckUser.setCkData({ ck })
-    try {
-      await ckUser.save()
-    } catch (error) {
-      Bot.logger.error(`[ck刷新] 保存ck失败：${error?.message || error}`)
+    if (mysInfo?.ckInfo) mysInfo.ckInfo.ck = ck
+    if (ckUser) {
+      ckUser.setCkData({ ck })
+      try {
+        await ckUser.save()
+      } catch (error) {
+        Bot.logger.error(`[ck刷新] 保存ck失败：${error?.message || error}`)
+      }
     }
     let res = await mysApi.getData(type, data)
     if (res?.retcode !== 0) {
