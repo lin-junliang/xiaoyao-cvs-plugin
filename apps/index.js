@@ -42,6 +42,10 @@ import {
 	rule as topupLoginRule,
 	qrCodeLogin,UserPassMsg,UserPassLogin,cancelQrCode
 } from './mhyTopUpLogin.js'
+import {
+	Note,
+	NoteAll
+} from "./Note.js"
 export {
 	updateRes,
 	delSign, gcPaylog,
@@ -68,6 +72,8 @@ export {
 	help,
 	updCookie,
 	AtlasAlias,
+	Note,
+	NoteAll,
 };
 import gsCfg from '../model/gsCfg.js';
 const _path = process.cwd();
@@ -80,6 +86,14 @@ let rule = {
 	help: {
 		reg: "^#?(图鉴)?(命令|帮助|菜单|help|说明|功能|指令|使用说明)$",
 		describe: "查看插件的功能",
+	},
+	Note: {
+		reg: "^[#*＊%％](原神|星铁|星穹铁道|星轨|穹轨|崩铁|铁道|绝区零|绝区)?(查询)?(体力|树脂|开拓力|电量)$",
+		describe: "体力查询（米游社小组件，免验证码）",
+	},
+	NoteAll: {
+		reg: "^(查询)?体力$",
+		describe: "同时查询三个游戏体力",
 	},
 	AtlasAlias: {
 		reg: "^(#(.*)|.*图鉴)$",

@@ -1,0 +1,98 @@
+@font-face {
+  font-family: "SR";
+  src: url("../font/SR.ttf");
+}
+
+* {
+  font-family: "SR";
+}
+
+.container {
+  color: #fff;
+  background-image: url();
+  background-color: #262626;
+  border: 5px solid #373737;
+}
+
+.header h1,.header p,.header .date {
+  color: #dea32c;
+}
+
+.resin {
+  background-image:url(./images/夜间/bg_1.png);
+}
+.resin .status {
+  background-color: #474747;
+}
+.resin .status .status-title {
+  margin-top: 10px;
+}
+.resin .status .status-reserve {
+  font-weight: bold;
+  font-size: 14px;
+  text-align: center;
+  color: #EEE5D7;
+}
+
+.list {
+  background-image:url(./images/夜间/bg_2.png);
+}
+
+.item {
+  color: #fff;
+}
+.item .icon-完成 {
+  top: 24px;
+  right: 38px;
+}
+.img-line {
+  background-image: url(./images/夜间/line.png);
+}
+
+.role {
+  background-color: #474747;
+}
+.role .icon-star {
+  background-image:url(./images/夜间/star.png);
+}
+.role .avatar {
+  flex: 0.17;
+  margin: 0px -43px 0px 63px;
+}
+.role .avatar .icon {
+  height: 32px;
+  width: 32px;
+  border-radius: 50%;
+  background-size: cover;
+  background-color: #fff;
+}
+.role .avatar .ok {
+  top: 28px;
+  left: 16px;
+}
+/**
+获取第一个
+ */
+.role .avatar .icon:first-child {
+  position: absolute;
+  top: 6px;
+  left: 16px;
+  border: 1px solid #F39000;
+}
+.role .avatar .complete:first-child {
+  border-radius: 50%;
+  border: 1px solid #00FF00;
+}
+/**
+获取第二个
+ */
+.role .avatar .icon:nth-child(2) {
+  position: absolute;
+  top: 6px;
+  border: 1px solid #F39000;
+}
+.role .avatar .complete:nth-child(2) {
+  border-radius: 50%;
+  border: 1px solid #00FF00;
+}
+

@@ -1,0 +1,267 @@
+@font-face {
+  font-family: "GS";
+  src: url("../font/GS.ttf");
+  font-weight: normal;
+  font-style: normal;
+}
+
+.col-red {
+  color: #DE4848;
+}
+
+.font_16 {
+  font-size: 16px;
+}
+
+* {
+  font-family: "GS";
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-size: 14px;
+  width: 800px;
+  height: 377px;
+  transform: scale(4);
+  transform-origin: 0 0;
+}
+
+.container {
+  width: 800px;
+  height: 377px;
+  background-color: #EEE5D7;
+  background-image:url(./images/bg.webp);
+  background-repeat: no-repeat;
+  border-radius: 28px;
+  border: 5px solid #fdf8f0;
+}
+
+.logo {
+  position: absolute;
+  width: 90px;
+  top: 5px;
+}
+.logo-left {
+  left: 20px;
+}
+.logo-right {
+  right: 20px;
+}
+
+.header {
+  color: #A28B6C;
+}
+.header h1 {
+  position: absolute;
+  letter-spacing: 0.12em;
+  left: 120px;
+  top: 27px;
+  font-size: 25px;
+  color: #8A6D48;
+}
+.header .date {
+  position: absolute;
+  right: 120px;
+  top: 20px;
+  font-size: 13px;
+}
+.header .sign {
+  top: 40px;
+  font-size: 18px;
+}
+
+.resin {
+  position: absolute;
+  background-image:url(./images/日间/bg_1.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  width: 290px;
+  height: 283px;
+  padding: 20px;
+  left: 20px;
+  top: 73px
+}
+.resin img {
+  position: absolute;
+  width: 100px;
+  height: 100px
+}
+.resin p {
+  position: absolute;
+  font-size: 25px;
+  color: #717782;
+  left: 125px;
+  top: 30px
+}
+.resin .num {
+  position: absolute;
+  font-size: 25px;
+  left: 125px;
+  top: 65px
+}
+.resin .num strong {
+  font-size: 45px;
+  color: #71B755;
+}
+.resin .num .maxtime {
+  color: #F39000;
+}
+.resin .status {
+  position: absolute;
+  background-color: #F7EFE2;
+  width: 230px;
+  height: 120px;
+  border-radius: 30px;
+  left: 30px;
+  top: 135px;
+  padding: 10px;
+}
+.resin .status .status-title {
+  font-weight: bold;
+  font-size: 15px;
+  margin-top: 15px;
+  text-align: center;
+}
+.resin .status .status-date {
+  font-weight: bold;
+  font-size: 18px;
+  margin: 10px;
+  text-align: center;
+  color: #F39000;
+}
+.resin .status .time {
+  display: inline-block;
+  padding: 10px;
+  line-height: 20px;
+  font-size: 20px;
+  text-align: center;
+  border-radius: 30px;
+  background: #a9834f;
+  color: #EEE5D7;
+}
+.resin .status .status-whole {
+  font-weight: bold;
+  font-size: 25px;
+  text-align: center;
+  flex: none;
+  color: #71B755;
+  margin-top: 36px;
+}
+
+.list {
+  position: absolute;
+  background-image:url(./images/日间/bg_2.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  width: 447px;
+  height: 283px;
+  left: 331px;
+  top: 73px;
+  padding: 26px 20px 0px;
+  font-size: 25px
+}
+
+.item {
+  display: flex;
+  margin-bottom: 0px;
+  color: #4A5366
+}
+.item p{
+  font-size:12px;
+  position:absolute;
+  left:70px;
+  top:130px
+}
+.item img {
+  width: 40px;
+  height: 40px
+}
+.item .icon-完成 {
+  background-image:url(./images/yes.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  position: absolute;
+  opacity: 0.7;
+  right: 18px;
+  width: 48px;
+  height: 48px;
+}
+
+.item .title {
+  margin-left: 10px;
+}
+.item .num {
+  position: absolute;
+  right: 25px;
+  line-height: 46px;
+  z-index: 2;
+}
+
+.img-line {
+  position: relative;
+  background-image:url(./images/日间/line.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  margin: 10px 0px;
+  width: 407px;
+  height: 10px
+}
+
+.role {
+  display: flex;
+  position: absolute;
+  background-color: #F7EFE2;
+  width: 380px;
+  height: 46px;
+  left: 33.5px;
+  bottom: 26px;
+  border-radius: 30px;
+}
+.role .icon-star {
+  position: absolute;
+  background-image:url(./images/日间/star.png);
+  background-size: 100%;
+  background-repeat: no-repeat;
+  width: 17px;
+  height: 17px;
+  top: 14.5px;
+}
+.role .star-left {
+  left: 25px;
+}
+.role .star-right {
+  right: 25px;
+}
+.role p {
+  position: relative;
+  color: #A28B6C;
+  font-size: 18px;
+  margin: auto auto;
+}
+.role .avatar {
+  position: relative;
+  margin: 5px -38px 5px 60px;
+}
+.role .avatar .status {
+  width: 34px;
+  height: 38px;
+  background-image: url(./images/status.png);
+  background-size: 100%;
+  /* background-repeat: no-repeat; */
+}
+.role .avatar .icon {
+  position: absolute;
+  top: -9px;
+  left: -5px;
+  height: 40px;
+}
+.role .avatar .ok {
+  position: absolute;
+  top: 18px;
+  left: 22px;
+  width: 18px;
+  height: 18px;
+  z-index: 3;
+}

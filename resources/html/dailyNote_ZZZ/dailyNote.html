@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta http-equiv="content-type" content="text/html;charset=utf-8" />
+  <link rel="shortcut icon" href="#" />
+  <title>电量</title>
+  <link rel="stylesheet" type="text/css" href="{{pluResPath}}html/dailyNote/dailyNote.css"/>
+  <link rel="stylesheet" type="text/css" href="{{pluResPath}}html/dailyNote_ZZZ/dailyNote.css"/>
+</head>
+
+<body>
+  <div class="container" id="container">
+    <div class="header">
+      <img class="logo logo-left" src="{{img_zzz}}">
+      <img class="logo logo-right" src="{{img_mys}}">
+      <h1>UID: {{uid}}</h1>
+      <p class="date">{{day}}</p>
+      <p class="date sign {{if !has_signed}}col-red{{/if}}">今日签到福利{{if has_signed}}已{{else}}尚未{{/if}}领取</p>
+    </div>
+    <div class="resin">
+      <img class="icon icon-电量" src="{{pluResPath}}html/dailyNote_ZZZ/images/energy.png">
+      <p>电量</p>
+      <div class="num">
+        <strong class="{{if resinMaxTime}}maxtime{{/if}}">{{energy.progress.current}}</strong>/{{energy.progress.max}}
+      </div>
+      <div class="status">
+        {{if resinMaxTime}}
+        <div class="status-title">预计恢复时间</div>
+        <div class="status-date">
+          <span class="text">{{resinMaxTime}}</span>
+          <span class="time">{{resinMaxTime2}}</span>
+        </div>
+        {{else}}
+        <div class="status-whole">已全部恢复</div>
+        {{/if}}
+      </div>
+    </div>
+    <div class="list">
+      <div class="item">
+        <img class="icon" src="{{pluResPath}}html/dailyNote_ZZZ/images/icon_widget_nap_tag.png">
+        <div class="title">今日活跃度</div>
+        <div class="num">{{vitality.current}}<span class="font_16">/{{vitality.max}}</span></div>
+        {{if vitality.current==vitality.max}}
+        <div class="icon-完成"></div>
+        {{/if}}
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon" src="{{pluResPath}}html/dailyNote_ZZZ/images/icon_widget_nap_tag.png">
+        <div class="title">刮刮卡</div>
+        <div class="num">{{card}}</div>
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon" src="{{pluResPath}}html/dailyNote_ZZZ/images/icon_widget_nap_tag.png">
+        <div class="title">录像店经营</div>
+        <div class="num">{{sale_state}}</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

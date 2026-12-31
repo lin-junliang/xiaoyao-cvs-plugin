@@ -1,0 +1,60 @@
+@font-face {
+  font-family: "ZZZ";
+  src: url("../font/ZZZ.ttf");
+  font-weight: 900;
+}
+
+* {
+  font-family: "ZZZ";
+}
+
+.container {
+  background-color: #5c5d5d;
+  background-image: url();
+  border: 7px solid #000;
+}
+
+.header h1 {
+  color: rgb(214, 181, 60);
+}
+
+.resin {
+  background-size: 290px 283px;
+  border-radius: 18px;
+  border: 5px solid #424242;
+  background-image: url(./images/bg2.png);
+  color: #8c8f96;
+}
+.resin .status {
+  background-color: #5c5d5d;
+}
+.resin .status-whole {
+  color: #F56C6C;
+}
+
+.list {
+  background-image: url(./images/bg2.png);
+  border-radius: 18px;
+  border: 5px solid #424242;
+  padding: 18px 28px;
+  background-position: -10px -10px;
+  background-size: 106%;
+}
+
+.item {
+  position: relative;
+  margin: 21px 0px;
+  color: rgb(140, 143, 150);
+}
+.item img {
+  width: 14px;
+  height: 14px;
+  margin: 12px 0px 12px 9px;
+}
+.item .num {
+  right: 7px;
+}
+.img-line {
+  background-image: url(./images/line.png);
+  width: 375px;
+}

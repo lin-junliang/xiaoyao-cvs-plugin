@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta http-equiv="content-type" content="text/html;charset=utf-8" />
+  <link rel="shortcut icon" href="#" />
+  <title>体力</title>
+  <link rel="stylesheet" type="text/css" href="{{pluResPath}}html/dailyNote/dailyNote.css"/>
+</head>
+
+<body>
+  <div class="container" id="container">
+    <div class="header">
+      <img class="logo logo-left" src="{{img_gs}}">
+      <img class="logo logo-right" src="{{img_mys}}">
+      <h1>UID: {{uid}}</h1>
+      <p class="date">{{day}}</p>
+      <p class="date sign {{if has_signed!=1}}col-red{{/if}}">今日签到福利{{if has_signed==1}}已{{else}}尚未{{/if}}领取</p>
+    </div>
+    <div class="resin">
+      <img class="icon icon-树脂" src="{{pluResPath}}html/dailyNote/images/树脂.png">
+      <p>原粹树脂</p>
+      <div class="num">
+        <strong class="{{if resinMaxTime}}maxtime{{/if}}">{{current_resin}}</strong>/{{max_resin}}
+      </div>
+      <div class="status">
+        {{if resinMaxTime}}
+        <div class="status-title">预计恢复时间</div>
+        <div class="status-date">
+          <span class="text">{{resinMaxTime}}</span>
+          <span class="time">{{resinMaxTime2}}</span>
+        </div>
+        {{else}}
+        <div class="status-whole">已全部恢复</div>
+        {{/if}}
+      </div>
+    </div>
+    <div class="list">
+      <div class="item">
+        <img class="icon icon-宝钱" src="{{pluResPath}}html/dailyNote/images/宝钱.png">
+        <p class="{{if !coinTime}}col-red{{/if}}" style="top:60px;">{{if coinTime}}<span class="time">{{coinTime}}</span>恢复{{else}}存储已满{{/if}}</p>
+        <div class="title">洞天财瓮</div>
+        <div class="num {{if current_home_coin==max_home_coin}}col-red{{/if}}">{{current_home_coin}}<span class="font_16">/{{max_home_coin}}</span></div>
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon icon-委托" src="{{pluResPath}}html/dailyNote/images/委托.png">
+        <p class="{{if is_extra_task_reward_received!=1}}col-red{{/if}}">今日委托奖励{{if is_extra_task_reward_received==1}}已{{else}}未{{/if}}领取</p>
+        <div class="title">每日委托</div>
+        <div class="num {{if !is_extra_task_reward_received}}col-red{{/if}}">{{finished_task_num}}<span class="font_16">/{{total_task_num}}</span></div>
+        {{if is_extra_task_reward_received}}
+        <div class="icon icon-完成"></div>
+        {{/if}}
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon icon-派遣" src="{{pluResPath}}html/dailyNote/images/派遣.png">
+        <div class="title">探索派遣</div>
+        <div class="num">{{current_expedition_num}}<span class="font_16">/{{max_expedition_num}}</span></div>
+      </div>
+      <div class="role">
+        <div class="icon-star star-left"></div>
+        <div class="icon-star star-right"></div>
+        {{if expeditions.length < 1}}<p>尚未进行探索派遣</p>{{/if}}
+        {{each expeditions val}}
+        <div class="avatar">
+          <div class="status"><img class="icon" src="{{val.avatar_side_icon}}"></div>
+          {{if val.status !== 'Ongoing'}}
+          <img class="ok" src="{{pluResPath}}html/dailyNote/images/完成.png">
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta http-equiv="content-type" content="text/html;charset=utf-8" />
+  <link rel="shortcut icon" href="#" />
+  <title>开拓力</title>
+  <link rel="stylesheet" type="text/css" href="{{pluResPath}}html/dailyNote/dailyNote.css"/>
+  <link rel="stylesheet" type="text/css" href="{{pluResPath}}html/dailyNote_SR/dailyNote.css"/>
+</head>
+
+<body>
+  <div class="container" id="container">
+    <div class="header">
+      <img class="logo logo-left" src="{{img_sr}}">
+      <img class="logo logo-right" src="{{img_mys}}">
+      <h1>UID: {{uid}}</h1>
+      <p class="date">{{day}}</p>
+      <p class="date sign {{if has_signed!=1}}col-red{{/if}}">今日签到福利{{if has_signed==1}}已{{else}}尚未{{/if}}领取</p>
+    </div>
+    <div class="resin">
+      <img class="icon icon-开拓力" src="{{pluResPath}}html/dailyNote_SR/images/开拓力.png">
+      <p>开拓力</p>
+      <div class="num">
+        <strong class="{{if resinMaxTime}}maxtime{{/if}}">{{current_stamina}}</strong>/{{max_stamina}}
+      </div>
+      <div class="status">
+        {{if stamina_recover_time>0}}
+        <div class="status-title">预计恢复时间</div>
+        <div class="status-date">
+          <span class="text">{{resinMaxTime}}</span>
+          <span class="time">{{resinMaxTime2}}</span>
+        </div>
+        {{else}}
+        <div class="status-whole">已全部恢复</div>
+        {{/if}}
+        <div class="status-reserve">后备开拓力：{{current_reserve_stamina}}</div>
+      </div>
+    </div>
+    <div class="list">
+      <div class="item">
+        <img class="icon icon-实训" src="{{pluResPath}}html/dailyNote_SR/images/每日实训.png" />
+        <div class="title">
+          每日实训
+        </div>
+        <div class="num {{if current_train_score !=max_train_score}}col-red{{/if}}">
+          {{current_train_score}}<span class="font_16">/{{max_train_score}}</span>
+        </div>
+        {{if current_train_score ==max_train_score}}
+        <div class="icon-完成"></div>
+        {{/if}}
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon icon-宇宙" src="{{pluResPath}}html/dailyNote_SR/images/模拟宇宙.png" />
+        <div class="title">模拟宇宙</div>
+        <div class="num">{{current_rogue_score}}<span class="font_16">/{{max_rogue_score}}</span></div>
+      </div>
+      <div class="img-line"></div>
+      <div class="item">
+        <img class="icon 委托执行" src="{{pluResPath}}html/dailyNote_SR/images/委托执行.png">
+        <div class="title">委托执行</div>
+        <div class="num">{{accepted_expedition_num}}<span class="font_16">/{{total_expedition_num}}</span></div>
+      </div>
+      <div class="role">
+        <div class="icon-star star-left"></div>
+        <div class="icon-star star-right"></div>
+        {{if expeditions.length < 1}}<p>尚未进行委托执行</p>{{/if}}
+        {{each expeditions val}}
+        <div class="avatar">
+          {{each val.avatars avatar}}
+          <div class="icon {{if val.status=='Finished'}}complete{{/if}}" style="background-image: url({{avatar}})"></div>
+          {{/each}}
+          {{if val.status !== 'Ongoing'}}
+          <img class="ok" src="{{pluResPath}}html/dailyNote_SR/images/完成.png" />
+          {{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </div>
+  </div>
+</body>
+
+</html>

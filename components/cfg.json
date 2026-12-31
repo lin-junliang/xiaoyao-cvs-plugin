@@ -1,7 +1,8 @@
 {
   "sys": {
     "help": false,
-    "Atlas": false
+    "Atlas": false,
+    "Note": true
   },
   "Atlas": {
     "all": true
