@@ -9,11 +9,8 @@ import {
 import Common from "../components/Common.js";
 
 let cfgMap = {
-	"体力": "sys.Note",
 	"帮助": "sys.help",
 	"匹配": "sys.Atlas",
-	"戳一戳":"note.poke",
-	"模板": "mb.len",
 	"获取sk":"ck.sk",
 	"目录":"Atlas.all",
 	"扫码绑定":'mhy.qrcode'
@@ -30,11 +27,6 @@ export const rule = {
 		reg: "^#图鉴插件(强制)?更新",
 		describe: "【#管理】图鉴更新",
 	},
-	updateTemp:{
-		hashMark: true,
-		reg: "^#图鉴模板(强制)?更新$",
-		describe: "【#管理】更新素材",
-	},
 	sysCfg: {
 		hashMark: true,
 		reg: sysCfgReg,
@@ -46,7 +38,6 @@ export const rule = {
 const _path = process.cwd();
 const resPath = `${_path}/plugins/xiaoyao-cvs-plugin/resources/`;
 const plusPath = `${resPath}/xiaoyao-plus/`;
-const notePlus=`${resPath}/BJT-Templet/`;
 export async function sysCfg(e, {
 	render
 }) {
@@ -70,8 +61,6 @@ export async function sysCfg(e, {
 
 		if (cfgKey === "sys.scale") {
 			val = Math.min(200, Math.max(50, val * 1 || 100));
-		}else if(cfgKey === "mb.len"){
-			val= Math.min(2,Math.max(val,0));
 		}else if(cfgKey==='mhy.qrcode'){
 			val= Math.min(3,Math.max(val,0));
 		} else {
@@ -84,14 +73,10 @@ export async function sysCfg(e, {
 	}
 	let cfg = {
 		help: getStatus("sys.help", false),
-		Note: getStatus("sys.Note",false),
 		Atlas: getStatus("sys.Atlas",false),
-		len:Cfg.get("mb.len", 0),
-		poke: getStatus("note.poke",false),
 		isSk: getStatus("ck.sk",false),
 		qrcode:Cfg.get("mhy.qrcode", 0),
 		imgPlus: fs.existsSync(plusPath),
-		notePlus: fs.existsSync(notePlus),
 		bg: await rodom(), //获取底图
 		Atlasall:getStatus("Atlas.all",false),
 	}
@@ -131,6 +116,19 @@ const getStatus = function(rote, def = true) {
 
 }
 
+// [本地修改] 把图床副本压成只保留最新一版历史，回收被替换掉的旧图片对象
+const squashPlus = function(cb) {
+	exec("git fetch --depth=1 origin && git reset --hard FETCH_HEAD && git reflog expire --expire=now --all && git gc --prune=now", {
+		cwd: `${resPath}/xiaoyao-plus/`,
+		timeout: 300000
+	}, function(err) {
+		if (err) {
+			Bot.logger.error(`[图鉴更新] 历史压缩失败: ${err.message}`);
+		}
+		cb && cb();
+	});
+};
+
 export async function updateRes(e) {
 	if (!await checkAuth(e)) {
 		return true;
@@ -156,19 +154,25 @@ export async function updateRes(e) {
 			cwd: `${resPath}/xiaoyao-plus/`
 		}, function(error, stdout, stderr) {
 			//console.log(stdout);
+			// [本地修改] 更新后压成单层历史，避免 .git 随每次 pull 无限累积
+			const done = (msg) => {
+				squashPlus(function() {
+					e.reply(msg);
+				});
+			};
 			if (/Already up to date/.test(stdout)||stdout.includes("最新")) {
-				e.reply("目前所有图片都已经是最新了~");
+				done("目前所有图片都已经是最新了~");
 				return true;
 			}
 			let numRet = /(\d*) files changed,/.exec(stdout);
 			if (numRet && numRet[1]) {
-				e.reply(`报告主人，更新成功，此次更新了${numRet[1]}个图片~`);
+				done(`报告主人，更新成功，此次更新了${numRet[1]}个图片~`);
 				return true;
 			}
 			if (error) {
 				e.reply("更新失败！\nError code: " + error.code + "\n" + error.stack + "\n 请稍后重试。");
 			} else {
-				e.reply("图片加量包更新成功~");
+				done("图片加量包更新成功~");
 			}
 		});
 	} else {
@@ -245,54 +249,3 @@ export async function updateMiaoPlugin(e) {
 	return true;
 }
 
-export async function updateTemp(e){
-	if (!await checkAuth(e)) {
-		return true;
-	}
-	let command = "";
-	let url=`${resPath}/BJT-Templet/`
-	if (fs.existsSync(url)) {
-		e.reply("开始尝试更新，请耐心等待~");
-		command = `git pull`;
-		let isForce = e.msg.includes("强制");
-		if (isForce) {
-			command = "git  checkout . && git  pull";
-			// command="git fetch --all && git reset --hard origin/master && git pull "
-			e.reply("正在执行强制更新操作，请稍等~");
-		} else {
-			e.reply("正在执行更新操作，请稍等~");
-		}
-		exec(command, {
-			cwd: url
-		}, function(error, stdout, stderr) {
-			//console.log(stdout);
-			if (/Already up to date/.test(stdout)||stdout.includes("最新")) {
-				e.reply("目前所有模板都已经是最新了~");
-				return true;
-			}
-			let numRet = /(\d*) files changed,/.exec(stdout);
-			if (numRet && numRet[1]) {
-				e.reply(`报告主人，更新成功，此次更新了${numRet[1]}个图片~`);
-				return true;
-			}
-			if (error) {
-				e.reply("更新失败！\nError code: " + error.code + "\n" + error.stack + "\n 请稍后重试。");
-			} else {
-				e.reply("体力扩展包更新成功~");
-			}
-		});
-	} else {
-		//@gitee  @SunRyK @diqiushengwu @逍遥
-		command = `git clone https://gitee.com/SmallK111407/BJT-Template.git "${url}"`
-		// command = `git clone https://github.com/SmallK111407/BJT-Template.git "${resPath}/xiaoyao-plus/"`;\n此链接为github图床,如异常请请求多次
-		e.reply("开始尝试安装体力扩展包，可能会需要一段时间，请耐心等待~");
-		exec(command, function(error, stdout, stderr) {
-			if (error) {
-				e.reply("角色体力扩展包安装失败！\nError code: " + error.code + "\n" + error.stack + "\n 请稍后重试。");
-			} else {
-				e.reply("角色体力扩展包安装成功！您后续也可以通过 #图鉴模板更新 命令来更新图像");
-			}
-		});
-	}
-	return true;
-}

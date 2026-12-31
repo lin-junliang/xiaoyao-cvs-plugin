@@ -2,6 +2,7 @@ import plugin from '../../../lib/plugins/plugin.js'
 import * as Atlas from '../apps/index.js'
 import { render } from './render.js'
 import { checkAuth, getMysApi } from './mys.js'
+import { refreshCk } from '../model/ckRefresh.js'
 
 export class atlas extends plugin {
   constructor (e) {
@@ -16,6 +17,13 @@ export class atlas extends plugin {
       event: event === 'poke' ? 'notice.*.poke' : 'message',
       priority: 50,
       rule: [rule],
+      handler: {
+        ckErr: {
+          key: 'mys.ck.err',
+          fn: 'ckErr'
+        }
+      },
+      namespace: 'xiaoyao'
     })
 	Object.defineProperty(rule, 'log', {
 	  get: () => !!this.isDispatch
@@ -54,5 +62,28 @@ export class atlas extends plugin {
     }
 
     return false
+  }
+
+  // [本地修改] ck失效时用 stoken 刷新并重试一次；刷新失败返回 null，交给喵崽按原逻辑提示并删ck
+  async ckErr (e, args = {}) {
+    let { mysInfo, mysApi, type, data } = args
+    let ckUser = mysInfo?.ckUser
+    if (!ckUser || !mysApi?.getData) return null
+    let ck = await refreshCk(e, ckUser.ltuid, mysInfo.uid)
+    if (!ck) return null
+    mysApi.cookie = ck
+    if (mysInfo.ckInfo) mysInfo.ckInfo.ck = ck
+    ckUser.setCkData({ ck })
+    try {
+      await ckUser.save()
+    } catch (error) {
+      Bot.logger.error(`[ck刷新] 保存ck失败：${error?.message || error}`)
+    }
+    let res = await mysApi.getData(type, data)
+    if (res?.retcode !== 0) {
+      Bot.logger.mark(`[ck刷新][uid:${mysInfo.uid}] 刷新后重试仍失败：${res?.retcode} ${res?.message || ''}`)
+      return null
+    }
+    return res
   }
 }

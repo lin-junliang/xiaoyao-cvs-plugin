@@ -55,6 +55,11 @@ export const rule = {
 		reg: `^#*(设备信息|我的设备|设备查询)$`,
 		describe: "查询已绑定的设备指纹"
 	},
+	// [本地修改] 解绑已绑定的设备指纹
+	unbindDevice: {
+		reg: `^#*(解绑设备|设备解绑)$`,
+		describe: "解绑米游社设备指纹"
+	},
 }
 export async function cloudSign(e){
 	let user = new User(e);
@@ -187,6 +192,17 @@ export async function deviceInfo(e) {
 		return true;
 	}
 	e.reply(JSON.stringify({ device_id: info.device_id, device_fp: info.device_fp }));
+	return true;
+}
+
+// [本地修改] 解绑设备：删除已绑定的设备信息
+export async function unbindDevice(e) {
+	let user = new User(e);
+	if (!user.clearDeviceInfo()) {
+		e.reply('当前没有绑定设备信息，无需解绑~');
+		return true;
+	}
+	e.reply('已解绑设备信息，签到遇到验证码时不再用该设备重试');
 	return true;
 }
 // [本地修改] 全部签到：本人的 云原神 + 米币（开关开启时）+ 已绑定的全部游戏

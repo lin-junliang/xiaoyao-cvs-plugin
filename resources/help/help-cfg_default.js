@@ -35,11 +35,6 @@ export const helpList = [{
 			"title": "#圣遗物图鉴",
 			"desc": "目前已知原神圣遗物概况"
 		},
-		{
-			"icon": 14,
-			"title": "#体力",
-			"desc": "重写原有的查询当前米游社体力"
-		},
 	]
 },{
 	"group": "stoken功能",
@@ -78,7 +73,7 @@ export const helpList = [{
 	"list": [{
 			"icon": 57,
 			"title": "#图鉴设置",
-			"desc": "例如#图鉴设置体力开启（关闭）"
+			"desc": "例如#图鉴设置扫码绑定开启（关闭）"
 		},{
 			"icon": 58,
 			"title": "#图鉴更新",

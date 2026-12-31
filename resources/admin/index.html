@@ -38,13 +38,6 @@
 			</div>
 			<div class="cfg-desc">图鉴目录 为兼容之前用js版本插件用户可以用指令关闭功能</div>
 		</li>
-		<li class="cfg-li">
-			<div class="cfg-line">
-				戳一戳卡片
-				<span class="cfg-hint"> #图鉴设置戳一戳 + 开启/关闭</span>
-				{{@poke}}
-			</div>
-		</li>
 
 		<!--  <li class="cfg-li">
       <div class="cfg-line">
@@ -86,18 +79,6 @@
 			</div>
 			<div class="cfg-desc">角色图片的扩展包，包含更多的角色图片</div>
 		</li>
-		<li class="cfg-li">
-			<div class="cfg-line">
-				体力模板扩展包
-				<span class="cfg-hint"> #图鉴模板更新</span>
-				{{if notePlus}}
-				<div class="cfg-status">已安装</div>
-				{{else}}
-					<div class="cfg-status status-off">未安装</div>
-					{{/if}}
-			</div>
-			<div class="cfg-desc">体力模板的扩展包，包含更多的体力模板</div>
-		</li>
 	</ul>
 </div>
 <div class="cfg-box">
@@ -134,22 +115,6 @@
 				{{@help}}
 			</div>
 			<div class="cfg-desc">开启后将使用图鉴版帮助作为Yunzai的默认帮助</div>
-		</li>
-		<li class="cfg-li">
-			<div class="cfg-line">
-				体力作为默认体力
-				<span class="cfg-hint">#图鉴设置体力 + 开启/关闭</span>
-				{{@Note}}
-			</div>
-			<div class="cfg-desc">开启后将使用图鉴版体力作为Yunzai的默认体力</div>
-		</li>
-		<li class="cfg-li">
-			<div class="cfg-line">
-				设置体力模板类型
-				<span class="cfg-hint">#图鉴设置模板 + (0-2)</span>
-				<div class="cfg-status">{{@len}}</div>
-			</div>
-			<div class="cfg-desc">需开启图鉴版体力作为Yunzai的默认体力,当前模板支持0(随机)以及1-2</div>
 		</li>
 
 

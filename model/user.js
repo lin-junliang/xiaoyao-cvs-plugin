@@ -52,6 +52,16 @@ export default class user {
         }, null, 2), 'utf-8')
     }
 
+    // [本地修改] 解绑设备：删除该 QQ 的设备文件，返回是否真的解绑过
+    clearDeviceInfo() {
+        let file = `${_path}/plugins/xiaoyao-cvs-plugin/data/device/${this.e?.user_id}.json`
+        if (!fs.existsSync(file)) {
+            return false
+        }
+        fs.rmSync(file, { force: true })
+        return true
+    }
+
 
     // [本地修改] 签到查询改为只读文本，只列已绑定内容
     async getSignStatusText() {

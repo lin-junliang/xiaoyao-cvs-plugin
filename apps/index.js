@@ -8,16 +8,9 @@ import {
 	help
 } from "./help.js";
 import {
-	Note,
-	DailyNoteTask,
-	Note_appoint,
-	noteTask,
-	pokeNote
-} from "./Note.js";
-import {
 	rule as adminRule,
 	updateRes,
-	sysCfg, updateTemp,
+	sysCfg,
 	updateMiaoPlugin
 } from "./admin.js";
 
@@ -50,7 +43,7 @@ import {
 	qrCodeLogin,UserPassMsg,UserPassLogin,cancelQrCode
 } from './mhyTopUpLogin.js'
 export {
-	updateRes, updateTemp,
+	updateRes,
 	delSign, gcPaylog,
 	cloudSign,qrCodeLogin,
 	seach, bindLogin_ticket,
@@ -64,10 +57,8 @@ export {
 	sign,
 	versionInfo,
 	cloudToken,
-	Note_appoint,
 	signTask,
 	signTest,
-	pokeNote,
 	cookiesDocHelp,
 	allSign,
 	allUserSign,
@@ -76,10 +67,7 @@ export {
 	sysCfg,
 	help,
 	updCookie,
-	DailyNoteTask,
-	noteTask,
 	AtlasAlias,
-	Note,
 };
 import gsCfg from '../model/gsCfg.js';
 const _path = process.cwd();
@@ -96,23 +84,6 @@ let rule = {
 	AtlasAlias: {
 		reg: "^(#(.*)|.*图鉴)$",
 		describe: "角色、食物、怪物、武器信息图鉴",
-	},
-	Note: {
-		reg: "^#*(多|全|全部)*(体力|树脂|查询体力|便笺|便签)$",
-		describe: "体力",
-	},
-	noteTask: {
-		reg: "^#*((开启|关闭)体力推送|体力设置群(推送(开启|关闭)|(阈值|上限)(\\d*)))$",
-		describe: "体力推送",
-	},
-	Note_appoint: {
-		reg: "^#(体力模板(设置(.*)|列表(.*))|(我的体力模板列表|体力模板移除(.*)))$",
-		describe: "体力模板设置",
-	},
-	
-	pokeNote: {
-		reg: "#poke#",
-		describe: "体力",
 	},
 	getBasicVoide: {
 		reg: '#?(动态|幻影)',
@@ -147,11 +118,6 @@ async function task() {
 	schedule.scheduleJob(set.cloudSignTime, function () {
 		if (set.isCloudSign) {
 			signTask('cloud')
-		}
-	});
-	schedule.scheduleJob(set.noteTask, function () {
-		if (set.isNoteTask) {
-			DailyNoteTask()
 		}
 	});
 }
