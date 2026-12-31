@@ -1,10 +1,9 @@
 {
-  "sys": {
-    "help": false,
-    "Atlas": false,
-    "Note": true
-  },
-  "Atlas": {
-    "all": true
-  }
+	"sys": {
+		"Atlas": false,
+		"Note": true
+	},
+	"Atlas": {
+		"all": true
+	}
 }

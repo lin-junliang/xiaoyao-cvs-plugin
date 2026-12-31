@@ -9,7 +9,6 @@ import {
 import Common from "../components/Common.js";
 
 let cfgMap = {
-	"帮助": "sys.help",
 	"匹配": "sys.Atlas",
 	"获取sk":"ck.sk",
 	"目录":"Atlas.all",
@@ -72,7 +71,6 @@ export async function sysCfg(e, {
 		}
 	}
 	let cfg = {
-		help: getStatus("sys.help", false),
 		Atlas: getStatus("sys.Atlas",false),
 		isSk: getStatus("ck.sk",false),
 		qrcode:Cfg.get("mhy.qrcode", 0),
