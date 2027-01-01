@@ -3,6 +3,8 @@ import moment from 'moment';
 import lodash from 'lodash'
 // [本地修改] 签到结果用合并转发发送，避免长文本刷屏
 import common from "../../../lib/common/common.js"
+// [本地修改] 个人自动签到开关（data/autoSign.json）
+import { isEnabled, setEnabled } from "../model/autoSign.js"
 import {
 	Data
 } from "../components/index.js";
@@ -11,7 +13,7 @@ let ForumData = Data.readJSON(`${_path}/plugins/xiaoyao-cvs-plugin/defSet/json`,
 export const rule = {
 	sign: {
 		reg: `^#*(${lodash.map(ForumData,v=> v.otherName.join('|')).join('|')}|游戏)签到$`,
-		describe: "米社规则签到"
+		describe: "米游社规则签到"
 	},
 	bbsSign: {
 		// [本地修改] 签到/打卡都能命中（如 #米游社打卡、#米游社星铁打卡）
@@ -35,10 +37,10 @@ export const rule = {
 		reg: `^#*全部签到$`,
 		describe: "全部签到"
 	},
-	// [本地修改] 全部用户签到：#全部用户签到 / #全部用户原神签到 / #全部用户星铁签到 / #全部用户米游币签到 / #全部用户云原神签到 / #全部用户游戏签到
+	// [本地修改] 手动全用户签到：#手动全部签到 / #手动原神签到 / #手动米游币签到 / #手动云原神签到 / #手动游戏签到
 	allUserSign: {
-		reg: `^#*(全部|所有)用户(${lodash.map(ForumData, v => v.otherName.join('|')).join('|')}|米游社|米游币|米币|mys|云原神|游戏)?签到$`,
-		describe: "全部用户签到"
+		reg: `^#*手动(全部)?(${lodash.map(ForumData, v => v.otherName.join('|')).join('|')}|米游社|米游币|米币|mys|云原神|游戏)?签到$`,
+		describe: "手动签到全部用户"
 	},
 	// [本地修改] 打卡联调：不看额度，直接请求一次 signIn 看原始返回（主人专用）
 	signTest: {
@@ -63,6 +65,17 @@ export const deviceRule = {
 	unbindDevice: {
 		reg: `^#*(解绑设备|设备解绑)$`,
 		describe: "解绑米游社设备指纹"
+	},
+}
+// [本地修改] 个人自动签到开关，同样需在 AtlasAlias 兜底之前注册
+export const autoSignRule = {
+	autoSignOn: {
+		reg: `^#*(开启|打开)自动签到$`,
+		describe: "开启自己的自动签到"
+	},
+	autoSignOff: {
+		reg: `^#*(关闭|取消)自动签到$`,
+		describe: "关闭自己的自动签到"
 	},
 }
 export async function cloudSign(e){
@@ -90,7 +103,7 @@ export async function signTask(e){
 		return true;
 	}
 	let user = new User(e);
-	let task=e?.msg?.includes("米游币")?'bbs':e?.msg?.includes("云原神")?'cloud':e?.msg?.includes("米社")?'mys':''
+	let task=e?.msg?.includes("米游币")?'bbs':e?.msg?.includes("云原神")?'cloud':(e?.msg?.includes("米游社")||e?.msg?.includes("米社"))?'mys':''
 	if(!task){
 		task=e;
 		e='';
@@ -210,6 +223,22 @@ export async function unbindDevice(e) {
 	return true;
 }
 
+// [本地修改] 开启个人自动签到：开启后才会被定时签到任务签到
+export async function autoSignOn(e) {
+	let on = isEnabled(e.user_id)
+	if (!on) setEnabled(e.user_id, true)
+	e.reply(on ? '你已经开启了自动签到，无需重复开启~' : '已开启自动签到，之后定时签到会自动签你的账号~')
+	return true
+}
+
+// [本地修改] 关闭个人自动签到
+export async function autoSignOff(e) {
+	let on = isEnabled(e.user_id)
+	if (on) setEnabled(e.user_id, false)
+	e.reply(on ? '已关闭自动签到，定时签到不再签你的账号~' : '你当前没有开启自动签到~')
+	return true
+}
+
 // [本地修改] 设备绑定帮助：分节点合并转发，转发失败退回文本
 export async function deviceHelp(e) {
 	let blocks = [
@@ -259,21 +288,21 @@ export async function allSign(e) {
 	await replyForward(e, blocks, '全部签到');
 	return true;
 }
-// [本地修改] 全部用户签到
-// #全部用户签到        全部用户：全部游戏 + 米币（开关开启时）+ 云原神
-// #全部用户X签到       全部用户的 X（游戏别名如 原神/星铁/星布谷地）
-// #全部用户游戏签到    全部用户：只签游戏
-// #全部用户米游币签到  全部用户：只签米币（开关关闭时提示）
-// #全部用户云原神签到  全部用户：只签云原神
+// [本地修改] 手动全用户签到
+// #手动全部签到      全部用户：全部游戏 + 米币（开关开启时）+ 云原神
+// #手动原神签到      全部用户的 原神（游戏别名如 原神/星铁/星布谷地）
+// #手动游戏签到      全部用户：只签游戏
+// #手动米游币签到    全部用户：只签米币（开关关闭时提示）
+// #手动云原神签到    全部用户：只签云原神
 export async function allUserSign(e) {
 	if (!await checkAuth(e)) return true;
 	let user = new User(e);
 	START = moment().unix();
-	let body = e.msg.replace(/^#*/, "").replace(/全部|所有|用户|签到/g, "").trim();
+	let body = e.msg.replace(/^#*/, "").replace(/全部|所有|用户|手动|签到/g, "").trim();
 	let onlyGame = false;
 	if (/米游社|米游币|米币|mys/.test(body)) {
 		if (!user.bbsPunch) {
-			await e.reply('米币签到当前已关闭（config 里 isBbsSign: false），没有可执行的内容~');
+			await e.reply('米游币签到当前已关闭（config 里 isBbsSign: false），没有可执行的内容~');
 			return true;
 		}
 		await user.bbsTask(e);
@@ -301,7 +330,7 @@ export async function allUserSign(e) {
 export async function sign(e) {
 	let user = new User(e);
 	START = moment().unix();
-	let msg = e.msg.replace(/#|签到|井|米游社|mys|社区/g, "");
+	let msg = e.msg.replace(/#|签到|井|米游社|米社|mys|社区/g, "");
 	let ForumData = await user.getDataList(msg);
 	// [本地修改] 指定单个游戏时不看 signlist 白名单
 	if (ForumData.length === 1) user.forceSign = true

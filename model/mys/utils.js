@@ -1,5 +1,6 @@
 import _ from 'lodash';
 import moment from 'moment';
+import common from '../../../../lib/common/common.js';
 export async function sleepAsync(sleepms) {
 	return new Promise((resolve, reject) => {
 		setTimeout(() => {
@@ -46,12 +47,51 @@ export async function redisSet(userId="all", type = 'bbs', data, time=0) {
 export async function relpyPrivate(userId, msg) {
 	userId = Number(userId) || userId
 	let friend = Bot.fl.get(userId)
-	if (friend) {
-		Bot.logger.mark(`发送好友消息[${friend.nickname}](${userId})`)
-		return await Bot.pickUser(userId).sendMsg(msg).catch((err) => {
-			Bot.logger.mark(err)
-		})
+	if (!friend) return
+	Bot.logger.mark(`发送好友消息[${friend.nickname}](${userId})`)
+	// [本地修改] v3 已移除 pickUser；Lain-plugin 的 Bot 代理读 pickFriend 会违反 Proxy invariant 抛错，
+	// 改走 Bot[Bot.uin]（真实 bot 实例），失败只记日志不中断任务
+	let lastErr
+	for (let send of [
+		() => Bot[Bot.uin].pickFriend(userId).sendMsg(msg),
+		() => Bot.sendPrivateMsg(userId, msg),
+	]) {
+		try {
+			await send()
+			return
+		} catch (err) {
+			lastErr = err
+		}
 	}
+	Bot.logger.mark(`[推送] ${userId} 私聊发送失败：${lastErr?.message || lastErr}`)
+}
+
+/**
+ * 发送合并转发的私聊消息，失败退回纯文本
+ * @param user_id qq号
+ * @param blocks 转发节点内容（每项一个节点）
+ * @param title 转发卡片标题
+ */
+export async function relpyPrivateForward(userId, blocks, title = '') {
+	userId = Number(userId) || userId
+	blocks = (blocks || []).filter(v => v && String(v).trim())
+	if (!blocks.length) return
+	let friend = Bot.fl.get(userId)
+	if (!friend) return
+	Bot.logger.mark(`发送好友消息[${friend.nickname}](${userId})`)
+	try {
+		let friendObj = Bot[Bot.uin].pickFriend(userId)
+		if (blocks.length > 1) {
+			let node = await common.makeForwardMsg({ friend: friendObj }, blocks, title)
+			if (node && typeof node === 'object') {
+				await friendObj.sendMsg(node)
+				return
+			}
+		}
+	} catch (error) {
+		Bot.logger.error(`[推送][转发] 失败，退回文本：${error?.message || error}`)
+	}
+	await relpyPrivate(userId, blocks.join('\n\n'))
 }
 export async function replyMake(e, _msg, lenght) {
 	const bot = e.bot || Bot
@@ -137,5 +177,6 @@ export default {
 	redisGet,
 	redisSet,recallMsg,
 	relpyPrivate,
+	relpyPrivateForward,
 	getCookieMap
 }

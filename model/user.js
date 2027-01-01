@@ -10,6 +10,8 @@ import {
 import moment from 'moment'
 // [本地修改] 签到时 ck 失效先用 stoken 刷新重试；汇总结果合并转发
 import { refreshCk } from './ckRefresh.js'
+// [本地修改] 个人自动签到开关
+import { isEnabled } from './autoSign.js'
 import common from '../../../lib/common/common.js'
 
 const _path = process.cwd();
@@ -332,18 +334,26 @@ export default class user {
     async signTask(e = "") {
         let mul = e;
         //暂不支持多个uid签到
-        Bot.logger.mark(`开始米社签到任务`);
+        Bot.logger.mark(`开始米游社签到任务`);
         let isAllSign = this.configSign.isAllSign
         let userIdList = {};
         // [本地修改] 全用户池统一取插件自己的 stoken（data/yaml/<QQ>.yaml），不再依赖宿主 genshin 的 ck
         userIdList = gsCfg.getBingStokenQQ();
+        // [本地修改] 定时任务只签开启了自动签到的用户；手动指令（mul 有值）签全部用户
+        if (!mul) userIdList = lodash.pickBy(userIdList, (v, qq) => isEnabled(qq))
         if (mysTask) {
-            if (e?.reply) e.reply(`米社自动签到任务进行中，请勿重复触发指令`)
+            if (e?.reply) e.reply(`米游社自动签到任务进行中，请勿重复触发指令`)
             return false
         }
         mysTask = true;
         let userIdkeys = Object.keys(userIdList);
-        let tips = ['开始米社签到任务']
+        if (!userIdkeys.length) {
+            mysTask = false;
+            Bot.logger.mark(`[签到] 没有可签到的用户（自动任务需用户先开启自动签到）`);
+            if (mul) await e.reply('没有可签到的用户~');
+            return false;
+        }
+        let tips = ['开始米游社签到任务']
         // [本地修改] 全部用户签到只报人数，不再输出预计耗时与完成时间
         tips.push(`\n签到用户：${userIdkeys.length}个`)
         Bot.logger.mark(`签到用户:${userIdkeys.length}个`)
@@ -360,46 +370,25 @@ export default class user {
         let userBlocks = []
         let msg = e?.msg;
         //暂时先这样吧，等有空再优化~
+        // [本地修改] 统计项按实际社区动态生成，避免新增社区（绝区零/星布谷地）时取不到计数对象而报错
         this.allSign = {
-            findModel: ["崩坏3", "崩坏2", '原神', '未定事件簿', '崩坏星穹铁道'],
-            "崩坏3": {
-                bindGame: 0,
-                sign: 0,
-                isSign: 0,
-                error: 0,
-            },
-            "崩坏2": {
-                bindGame: 0,
-                sign: 0,
-                isSign: 0,
-                error: 0,
-            },
-            "原神": {
-                bindGame: 0,
-                sign: 0,
-                isSign: 0,
-                error: 0,
-            },
-            "未定事件簿": {
-                bindGame: 0,
-                sign: 0,
-                isSign: 0,
-                error: 0,
-            },
-            "崩坏星穹铁道": {
-                bindGame: 0,
-                sign: 0,
-                isSign: 0,
-                error: 0,
+            findModel: this.ForumData.map(v => v.name),
+            // [本地修改] 每个社区一块，换行格式沿用原来的；既用于合并转发节点，也用于纯文本兜底
+            blocks() {
+                let list = []
+                for (let item of this.findModel) {
+                    list.push(
+                        `**${item}**\n已签：${this[item].isSign}\n签到成功：${this[item].sign}\n未绑定信息：${this[item].bindGame}\n签到失败异常：${this[item].error}`
+                    )
+                }
+                return list
             },
             sendReply() {
-                let msg = ""
-                for (let item of this.findModel) {
-                    msg +=
-                        `**${item}**\n已签：${this[item].isSign}\n签到成功：${this[item].sign}\n未绑定信息：${this[item].bindGame}\n签到失败异常：${this[item].error}\n`
-                }
-                return msg
+                return this.blocks().join("\n") + "\n"
             }
+        }
+        for (let name of this.allSign.findModel) {
+            this.allSign[name] = { bindGame: 0, sign: 0, isSign: 0, error: 0 }
         }
         for (let qq of userIdkeys) {
             let user_id = qq.replace(/\s+(?:n$)?/gi, '');
@@ -412,11 +401,11 @@ export default class user {
                 cookie: userIdList[qq].cookie || userIdList[qq].ck,
             };
             if (msg) {
-                e.msg = msg.replace(/全部|签到|米社/g, "");
+                e.msg = msg.replace(/全部|签到|米游社|米社/g, "");
             } else {
                 e.msg = "全部"
             }
-            Bot.logger.mark(`正在为qq:${user_id},通行证id:${ltuid}米社签到中...`);
+            Bot.logger.mark(`正在为qq:${user_id},通行证id:${ltuid}米游社签到中...`);
 
             this.e = e;
             let res = await this.multiSign(this.getDataList(e.msg));
@@ -433,7 +422,7 @@ export default class user {
             userBlocks.push(`**QQ：${user_id}**\n${res.message}`)
             await utils.sleepAsync(15000);
         }
-        msg = `米社签到任务完成\n` + this.allSign.sendReply()
+        msg = `米游社签到任务完成\n` + this.allSign.sendReply()
         Bot.logger.mark(msg);
         if (mul) {
             let blocks = [...userBlocks, msg]
@@ -445,7 +434,8 @@ export default class user {
             }
             _reply(forward || blocks.join('\n\n'))
         } else {
-            await utils.relpyPrivate(await gsCfg.getMasterQQ(), msg)
+            // [本地修改] 签到结果改为合并转发推送，避免长消息刷屏
+            await utils.relpyPrivateForward(await gsCfg.getMasterQQ(), ['米游社签到任务完成', ...this.allSign.blocks()], '米游社签到结果')
         }
         mysTask = false;
     }
@@ -457,6 +447,8 @@ export default class user {
         if (files.length == 0) return;
         let isCloudSignMsg = this.configSign.isCloudSignMsg
         let userIdList = (files.join(",").replace(/.yaml/g, "").split(","))
+        // [本地修改] 定时任务只签开启了自动签到的用户
+        if (!mul) userIdList = userIdList.filter(qq => isEnabled(qq))
         if (cloudTask) {
             e.reply(`云原神自动签到任务进行中，请勿重复触发指令`)
             return false
@@ -513,7 +505,7 @@ export default class user {
             if (mul && e?.reply) e.reply('米游币打卡功能已关闭，已跳过米游币部分');
             return false;
         }
-        Bot.logger.mark(`开始米社米币签到任务`);
+        Bot.logger.mark(`开始米游社米游币签到任务`);
         let stoken = await gsCfg.getBingStoken();
         let isPushSign = this.configSign.isPushSign
         // [本地修改] 同一通行证在 yaml 里挂了多个游戏 uid，按 stoken 去重，避免同一账号重复打卡
@@ -548,6 +540,8 @@ export default class user {
             let uuId = Object.keys(dataUid)[0];
             try {
                 let data = dataUid[uuId]
+                // [本地修改] 定时任务只签开启了自动签到的用户
+                if (!mul && !isEnabled(data.userId)) continue;
                 let user_id = data.userId * 1;
                     let e = {
                         user_id,
@@ -575,7 +569,7 @@ export default class user {
                     logger.error(`米游币签到报错：` + error)
                 }
         }
-        let msg = `米社米币签到任务完成`
+        let msg = `米游社米游币签到任务完成`
         Bot.logger.mark(msg);
         if (mul) {
             _reply(msg)
@@ -744,7 +738,7 @@ export default class user {
                 await gsCfg.saveBingStoken(this.e.user_id, datalist)
             }
             let msg = `${uids.join('\n')}\nstoken绑定成功您可通过下列指令进行操作:`;
-            msg += '\n【#米币查询】查询米游币余额'
+            msg += '\n【#米游币查询】查询米游币余额'
             msg += '\n【#mys原神签到】获取米游币'
             msg += '\n【#更新抽卡记录】更新抽卡记录'
             msg += '\n【#刷新ck】刷新失效cookie'

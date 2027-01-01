@@ -234,7 +234,7 @@ export async function bindStoken(e, uid = '') {
 	return true;
 }
 export async function cloudToken(e) {
-	if (e.msg.includes("ltoken") || e.msg.includes("_MHYUUID")) { //防止拦截米社cookie
+	if (e.msg.includes("ltoken") || e.msg.includes("_MHYUUID")) { //防止拦截米游社cookie
 		return false;
 	}
 	if (["ct", "si", "devId"].includes(e.msg)) {

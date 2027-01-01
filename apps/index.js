@@ -36,10 +36,13 @@ import {
 	allSign,
 	allUserSign,
 	deviceRule,
+	autoSignRule,
 	bindDevice,
 	deviceInfo,
 	deviceHelp,
-	unbindDevice
+	unbindDevice,
+	autoSignOn,
+	autoSignOff
 } from "./sign.js"
 import {
 	rule as topupLoginRule,
@@ -73,6 +76,8 @@ export {
 	deviceInfo,
 	deviceHelp,
 	unbindDevice,
+	autoSignOn,
+	autoSignOff,
 	sysCfg,
 	help,
 	updCookie,
@@ -103,6 +108,8 @@ let rule = {
 	},
 	// [本地修改] 设备指纹类指令必须在 AtlasAlias 兜底（#任意内容）之前注册，否则会被吞掉
 	...deviceRule,
+	// [本地修改] 个人自动签到开关，同理必须放在兜底规则之前
+	...autoSignRule,
 	AtlasAlias: {
 		reg: "^(#(.*)|.*图鉴)$",
 		describe: "角色、食物、怪物、武器信息图鉴",
